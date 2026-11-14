@@ -116,6 +116,15 @@ Rscript 03_SelectBuildingModels.R
 
 01_SelectBuildingModels.Rは無視してください
 
+#### （任意）竣工年にもとづく設備サンプリング
+`area_config.R` の `use_construction_year <- TRUE` のとき、建物ごとに竣工年を決め、熱源・空調・省エネ手法・Insulation・Lighting・HSCOP を竣工年に応じた確率で選びます（処理は `05_ConstructionYear.R`）。
+
+1. 竣工年：`construction_year_file`（竣工年解析の結果CSV）で `竣工年` が2010以上の建物は2010年以降、それ以外は竣工年別ストック（`stock_construction_dir`、都道府県 `stock_prefecture`）の1951〜2009年竣工の床面積に比例してランダムに選ぶ。
+2. 実効年：竣工25年後に大規模改修1回（熱源方式・空調・省エネ手法・断熱を選び直す）、熱源機器は15年ごと（HSCOP）、照明は用途ごとの周期（`10_Setting/ConstructionYear/usage_map.csv`）で更新。
+3. 候補表（`00_ALL_TotalFloorArea`）の各行の TFA に「その建物の実効年での選択確率 ÷ ストック平均の選択確率」を掛けて1行選ぶ。熱源・空調・省エネ手法はロジスティック回帰（竣工年ストックモデル統合の係数）、Insulation・HSCOP・Lighting は全国ストック表から逆算した年ごとの選択確率を使う。
+
+事前に一度だけ `python3 04_MakeConstructionYearTables.py` を実行して `10_Setting/ConstructionYear/` を作ってください。`_withAddress.csv` に `ConstructionYear`、`ConstructionPeriod`、`RefurbEffectiveYear`、`HSRenewalYear` などの列が加わります（従来形式のCSVの列は変わりません）。
+
 ### 出力ファイル
 
 実行後、`02_SelectedBuildingModels/` ディレクトリに以下のファイルが生成されます：

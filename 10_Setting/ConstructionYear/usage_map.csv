@@ -1,0 +1,10 @@
+Building,coef_usage,stock_usage,table_building,led_cycle,note
+Office,01office,Office,Office,20,
+Hotel,02hotel,Retail,Hotel,15,竣工年別ストックにホテルがないため物販の竣工年構成を使う
+Hospital,03hospital,Hospital,Hospital,20,
+Retail,08retail,Retail,Retail,15,
+School,05school,School,School,25,空調方式の係数ファイルが崩れているため空調方式の重みは使わない
+Restaurant,,Retail,Retail,15,回帰係数なし（熱源・空調・省エネ手法は竣工年で変えない）
+Datacenter,,Office,Office,20,回帰係数なし
+Logistics,,Logistics,Office,15,回帰係数なし
+Amusement,,Retail,Retail,15,回帰係数なし
