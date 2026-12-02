@@ -3,10 +3,16 @@
 # 竣工年にもとづく設備サンプリング（03_SelectBuildingModels.R から source する）
 #
 # 1. 竣工年を決める（assign_construction_year）
-#    - 竣工年解析の結果CSV（area_config.R の construction_year_file）で 2010 以上が入っている建物 → 2010年以降
-#      その中の竣工年は、竣工年別ストックの 2010〜基準年 の床面積に比例してランダムに選ぶ
-#    - それ以外の建物 → 竣工年別ストックの 1951〜2009 年竣工の床面積に比例してランダムに選ぶ
-#      （都道府県 = stock_prefecture、推計年 = 基準年、用途は usage_map.csv の stock_usage）
+#    建物リストの 2 列「竣工年_下限」「竣工年_上限」（列名は area_config.R の construction_year_min_col・
+#    construction_year_max_col）で、竣工した年の範囲を受け取る。空欄は「制限なし」。
+#      下限・上限あり → 下限〜上限（同じ値なら竣工年が確定）  例）1980〜1989（1980年代）
+#      下限だけ       → 下限〜基準年                          例）2010〜（2010年以降）
+#      上限だけ       → 1951〜上限                            例）〜1981（旧耐震）
+#      両方空欄・列なし → 1951〜基準年（情報なし：ストック全体から）
+#    範囲の中で、竣工年別ストック（都道府県 = stock_prefecture、推計年 = 基準年、用途は usage_map.csv の
+#    stock_usage）の床面積に比例して、建物ごとに独立に抽選する。範囲にストックがなければ範囲内から等確率。
+#    基準年 = area_config.R の year（建物リストの時点。竣工年は基準年より後にならない）。
+#    （2026-12-02 利用者の指示。MD/2026-12-02_竣工年の範囲入力_jnishimura-uelab.md）
 #
 # 2. 決めた竣工年に応じて候補行（00_ALL_TotalFloorArea）の重みを変える（cy_row_weights）
 #    重み = TFA × Π r。r = その建物の条件での選択確率 ÷ ストック全体の平均の選択確率
@@ -22,6 +28,7 @@
 CY_DIR <- "10_Setting/ConstructionYear"
 CY_PERIOD_NAMES <- c("~1989", "1990s", "2000s", "2010~")
 CY_EPS <- 1e-3
+CY_STOCK_MIN <- 1951L   # 竣工年別ストック・確率表（fit_*.csv）の最も古い竣工年
 
 cy_period <- function(y) { findInterval(y, c(1990, 2000, 2010)) + 1 }   # 1..4
 cy_eff_refurb <- function(cy, t) { ifelse(t - cy >= 25, cy + 25, cy) }
@@ -74,46 +81,101 @@ cy_cohort <- function(S, stock_usage, t) {
 }
 
 # ---------------- 1. 竣工年を決める ----------------
+# 竣工年の下限・上限（建物リストの値）を、抽選に使う範囲 [lo, hi] に直す。
+# 戻り値 data.frame(lo, hi, kind, invalid)
+#   kind    … "確定"（下限＝上限）、"範囲"（どちらかあり）、"情報なし"（両方空欄・不正）
+#   invalid … 下限 > 上限、または 下限 > 基準年。情報なしとして扱う（エージェントの判断、記録は 2026-12-02）
+# 上限が基準年より後なら基準年に切り詰める。下限が空欄で上限がストックより古い（< 1951）ときは竣工年＝上限。
+cy_parse_range <- function(lo_raw, hi_raw, base_year, stock_min = CY_STOCK_MIN) {
+  num <- function(x) as.integer(floor(suppressWarnings(as.numeric(as.character(x)))))
+  lo <- num(lo_raw); hi <- num(hi_raw)
+  invalid <- (!is.na(lo) & !is.na(hi) & lo > hi) | (!is.na(lo) & lo > base_year)
+  lo[invalid] <- NA; hi[invalid] <- NA
+  hi <- ifelse(!is.na(hi) & hi > base_year, as.integer(base_year), hi)
+  kind <- ifelse(is.na(lo) & is.na(hi), "情報なし", ifelse(!is.na(lo) & !is.na(hi) & lo == hi, "確定", "範囲"))
+  hi_e <- ifelse(is.na(hi), as.integer(base_year), hi)
+  lo_e <- ifelse(!is.na(lo), lo, ifelse(!is.na(hi) & hi < stock_min, hi, as.integer(stock_min)))
+  data.frame(lo = as.integer(lo_e), hi = as.integer(hi_e), kind = kind, invalid = invalid, stringsAsFactors = FALSE)
+}
+
+# 範囲 [lo, hi] の中から n 個の竣工年を、竣工年別ストック coh（ConstructionYear, TotalStock）の床面積に比例して
+# 抽選する。範囲にストックがなければ範囲内の年から等確率で選ぶ。
+cy_draw_years <- function(coh, lo, hi, n) {
+  if (n == 0) return(integer(0))
+  cand <- coh[coh$ConstructionYear >= lo & coh$ConstructionYear <= hi, ]
+  if (nrow(cand) == 1) return(rep(as.integer(cand$ConstructionYear), n))
+  if (nrow(cand) > 1) return(as.integer(sample(cand$ConstructionYear, n, replace = TRUE, prob = cand$TotalStock)))
+  if (lo == hi) return(rep(as.integer(lo), n))
+  as.integer(sample(lo:hi, n, replace = TRUE))
+}
+
 assign_construction_year <- function(S, tar_b, Buildings, base_year) {
   n <- nrow(tar_b)
-  flag2010 <- rep(FALSE, n)
-
-  if (construction_year_col %in% names(Buildings)) {
-    v <- suppressWarnings(as.numeric(Buildings[[construction_year_col]]))
-    flag2010 <- !is.na(v) & v >= 2010
-    src <- "建物リストの列"
-  } else {
-    cyf <- fread(construction_year_file, encoding = "UTF-8", data.table = FALSE)
-    key_b <- do.call(paste, c(lapply(construction_year_keys, function(k) as.character(Buildings[[k]])), sep = "|"))
-    key_c <- do.call(paste, c(lapply(construction_year_keys, function(k) as.character(cyf[[k]])), sep = "|"))
-    v <- suppressWarnings(as.numeric(cyf[[construction_year_col]]))[match(key_b, key_c)]
-    print(sprintf("[竣工年] %s と結合：一致 %d / %d 棟", basename(construction_year_file), sum(key_b %in% key_c), n))
-    flag2010 <- !is.na(v) & v >= 2010
-    src <- basename(construction_year_file)
+  col_lo <- if (exists("construction_year_min_col")) construction_year_min_col else "竣工年_下限"
+  col_hi <- if (exists("construction_year_max_col")) construction_year_max_col else "竣工年_上限"
+  has_lo <- col_lo %in% names(Buildings); has_hi <- col_hi %in% names(Buildings)
+  if (!has_lo && !has_hi) {
+    print(sprintf("[竣工年] 警告：建物リストに %s・%s の列がないため、全建物を「情報なし」としてストック全体から抽選します",
+                  col_lo, col_hi))
+  }
+  rg <- cy_parse_range(if (has_lo) Buildings[[col_lo]] else rep(NA, n),
+                       if (has_hi) Buildings[[col_hi]] else rep(NA, n), base_year)
+  if (any(rg$invalid)) {
+    print(sprintf("[竣工年] 警告：下限 > 上限、または 下限 > 基準年(%d) の %d 棟を「情報なし」として扱います",
+                  base_year, sum(rg$invalid)))
   }
 
+  # 用途ごとに、同じ範囲の建物をまとめて抽選する。順番は「下限の新しい順 → 上限の新しい順」
+  # （2010以降／2009以前の 2 区分なら 2026-11-14 版と同じ順番になり、同じ乱数の種で同じ結果になる）
   bname <- sub("^[0-9]+_", "", tar_b$Building)
   cy <- rep(NA_integer_, n)
   for (b in unique(na.omit(bname))) {
     if (!b %in% rownames(S$usage_map)) next
     coh <- cy_cohort(S, S$usage_map[b, "stock_usage"], base_year)
-    for (f in c(TRUE, FALSE)) {
-      ii <- which(bname == b & flag2010 == f)
-      if (length(ii) == 0) next
-      cand <- if (f) coh[coh$ConstructionYear >= 2010, ] else coh[coh$ConstructionYear <= 2009, ]
-      if (nrow(cand) == 0) next
-      cy[ii] <- if (nrow(cand) == 1) rep(cand$ConstructionYear, length(ii)) else
-        sample(cand$ConstructionYear, length(ii), replace = TRUE, prob = cand$TotalStock)
+    ib <- which(bname == b)
+    grp <- unique(rg[ib, c("lo", "hi")])
+    grp <- grp[order(-grp$lo, -grp$hi), , drop = FALSE]
+    for (g in seq_len(nrow(grp))) {
+      ii <- ib[rg$lo[ib] == grp$lo[g] & rg$hi[ib] == grp$hi[g]]
+      cy[ii] <- cy_draw_years(coh, grp$lo[g], grp$hi[g], length(ii))
     }
   }
+  src_names <- c("確定" = "確定", "範囲" = "範囲から抽出", "情報なし" = "情報なし（ストック全体から抽出）")
   tar_b$ConstructionYear <- cy
   tar_b$ConstructionPeriod <- ifelse(is.na(cy), NA, CY_PERIOD_NAMES[cy_period(cy)])
-  tar_b$ConstructionYearSource <- ifelse(is.na(cy), NA, ifelse(flag2010, sprintf("2010以降(%s)", src), "竣工年別ストックから抽出"))
+  tar_b$ConstructionYearSource <- ifelse(is.na(cy), NA, unname(src_names[rg$kind]))
+  tar_b$ConstructionYearMin <- ifelse(is.na(cy), NA, rg$lo)
+  tar_b$ConstructionYearMax <- ifelse(is.na(cy), NA, rg$hi)
 
-  print(sprintf("[竣工年] 2010年以降と判定 %d 棟、ストックから抽出 %d 棟、竣工年なし %d 棟",
-                sum(flag2010 & !is.na(cy)), sum(!flag2010 & !is.na(cy)), sum(is.na(cy))))
+  print(sprintf("[竣工年] 確定 %d 棟、範囲から抽出 %d 棟、情報なし %d 棟、竣工年なし（用途が対象外）%d 棟",
+                sum(rg$kind == "確定" & !is.na(cy)), sum(rg$kind == "範囲" & !is.na(cy)),
+                sum(rg$kind == "情報なし" & !is.na(cy)), sum(is.na(cy))))
   print(table(用途 = bname, 竣工期 = factor(tar_b$ConstructionPeriod, levels = CY_PERIOD_NAMES), useNA = "ifany"))
+  print("[竣工年] 竣工期の構成（延床面積の割合 %）：割り当て結果と、同じ用途構成での都道府県ストック")
+  mx <- cy_period_mix(S, tar_b, base_year)
+  mx$assigned <- round(mx$assigned, 1); mx$stock <- round(mx$stock, 1)
+  print(mx, row.names = FALSE)
   tar_b
+}
+
+# 割り当てた竣工期の構成（延床面積の割合 %）と、同じ用途・延床面積の構成で見た都道府県ストックの構成を並べる。
+# 情報なしの建物をストック全体から抽選する（2026-12-02 の案 A）ので、判明している建物が新しい側に偏る地域では
+# assigned が stock より新しい側に寄る。その程度を見るための表。
+cy_period_mix <- function(S, tar_b, base_year) {
+  bname <- sub("^[0-9]+_", "", tar_b$Building)
+  tfa <- suppressWarnings(as.numeric(tar_b$TFA)); tfa[is.na(tfa)] <- 0
+  ok <- !is.na(tar_b$ConstructionYear)
+  assigned <- tapply(tfa[ok], factor(cy_period(tar_b$ConstructionYear[ok]), levels = 1:4), sum)
+  assigned[is.na(assigned)] <- 0
+  stock <- setNames(rep(0, 4), 1:4)
+  for (b in unique(bname[ok])) {
+    coh <- cy_cohort(S, S$usage_map[b, "stock_usage"], base_year)
+    sh <- tapply(coh$TotalStock, factor(cy_period(coh$ConstructionYear), levels = 1:4), sum)
+    sh[is.na(sh)] <- 0
+    stock <- stock + sum(tfa[ok & bname == b]) * sh / sum(sh)
+  }
+  data.frame(period = CY_PERIOD_NAMES, assigned = 100 * as.numeric(assigned) / sum(assigned),
+             stock = 100 * as.numeric(stock) / sum(stock), stringsAsFactors = FALSE)
 }
 
 # ---------------- 回帰で選択確率を出す ----------------
@@ -210,26 +272,27 @@ cy_row_weights <- function(S, yy, building_code, cluster, tfa, cy, t) {
       P <- as.matrix(fi[, c("NoIns1", "Ins1", "Ins2", "InsL")]); rownames(P) <- fi$Year
       e <- pmin(K$e_ref, max(fi$Year))
       pbar <- colSums(K$wt * P[as.character(e), , drop = FALSE])
-      S$cache[[ikey]] <- list(P = P, pbar = pbar, ymax = max(fi$Year))
+      S$cache[[ikey]] <- list(P = P, pbar = pbar, ymin = min(fi$Year), ymax = max(fi$Year))
     } else {
       S$cache[[ikey]] <- list(P = NULL)
     }
   }
   I <- S$cache[[ikey]]
   if (!is.null(I$P)) {
-    e <- as.character(min(cy_eff_refurb(cy, t), I$ymax))
+    # 1951 年より前の竣工でも確率表の範囲に収める（2026-12-02、竣工年の範囲入力で古い年も入るため）
+    e <- as.character(max(I$ymin, min(cy_eff_refurb(cy, t), I$ymax)))
     code <- as.integer(yy$Insulation)
     w <- w * (I$P[e, code] + CY_EPS) / (I$pbar[code] + CY_EPS)
   }
   # HSCOP
   fc <- S$fit_cop[S$fit_cop$Building == tb, ]
-  e_hs <- min(cy_eff_cycle(cy, t, 15), max(fc$Year))
+  e_hs <- max(min(fc$Year), min(cy_eff_cycle(cy, t, 15), max(fc$Year)))
   pc <- as.numeric(fc[fc$Year == e_hs, c("Level1", "Level2", "Level3", "Level4")])
   code <- as.integer(yy$HSCOP)
   w <- w * (pc[code] + CY_EPS) / (K$pbar_cop[code] + CY_EPS)
   # Lighting
   fl <- S$fit_led[S$fit_led$Building == tb, ]
-  e_l <- min(cy_eff_cycle(cy, t, cyc), max(fl$Year))
+  e_l <- max(min(fl$Year), min(cy_eff_cycle(cy, t, cyc), max(fl$Year)))
   pl <- as.numeric(fl[fl$Year == e_l, c("Conventional", "LED")])
   code <- as.integer(yy$Lighting)
   w <- w * (pl[code] + CY_EPS) / (K$pbar_led[code] + CY_EPS)

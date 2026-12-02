@@ -2,3 +2,4 @@
 02_SelectedBuildingModels/*
 past_results/*
 results_anarysis/*
+__pycache__/

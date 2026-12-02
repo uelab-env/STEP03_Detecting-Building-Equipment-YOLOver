@@ -119,11 +119,24 @@ Rscript 03_SelectBuildingModels.R
 #### （任意）竣工年にもとづく設備サンプリング
 `area_config.R` の `use_construction_year <- TRUE` のとき、建物ごとに竣工年を決め、熱源・空調・省エネ手法・Insulation・Lighting・HSCOP を竣工年に応じた確率で選びます（処理は `05_ConstructionYear.R`）。
 
-1. 竣工年：`construction_year_file`（竣工年解析の結果CSV）で `竣工年` が2010以上の建物は2010年以降、それ以外は竣工年別ストック（`stock_construction_dir`、都道府県 `stock_prefecture`）の1951〜2009年竣工の床面積に比例してランダムに選ぶ。
+1. 竣工年：建物リストの `竣工年_下限`・`竣工年_上限` の 2 列（整数の年、空欄は「制限なし」。列名は `area_config.R` の `construction_year_min_col`・`construction_year_max_col`）で竣工した年の範囲を受け取り、その範囲の中で竣工年別ストック（`stock_construction_dir`、都道府県 `stock_prefecture`、推計年＝基準年 `year`）の床面積に比例してランダムに選ぶ。範囲にストックがない（1951年より前など）ときは範囲内から等確率で選ぶ。
+
+   | 竣工年_下限 | 竣工年_上限 | 選ぶ範囲 | 例 |
+   |---|---|---|---|
+   | あり | あり | 下限〜上限（同じ値なら竣工年が確定） | 1980〜1989（1980年代） |
+   | あり | 空欄 | 下限〜基準年 | 2010〜（2010年以降） |
+   | 空欄 | あり | 1951〜上限 | 〜1981（旧耐震） |
+   | 空欄 | 空欄 | 1951〜基準年（情報なし：ストック全体から） | 不明 |
+
+   - 列が建物リストにないときは、全建物を「情報なし」として扱う（警告を表示）。下限 > 上限、下限 > 基準年の建物も「情報なし」にする。上限が基準年より後なら基準年に切り詰める。
+   - 実行時に、割り当てた竣工期の構成（延床面積の割合）と、同じ用途構成での都道府県ストックの構成を並べて表示する。
+   - 竣工年解析（建物外周線）の結果から 2 列を作るには `tools/10_cy_range_from_outline.py` を使う（建て替え候補 → 下限 2010、外周線と照合でき建て替えなし → 上限 2009、どの外周線にも入らない → 情報なし）。出力は建物単位なので `BPO` で始まる名前にする。
 2. 実効年：竣工25年後に大規模改修1回（熱源方式・空調・省エネ手法・断熱を選び直す）、熱源機器は15年ごと（HSCOP）、照明は用途ごとの周期（`10_Setting/ConstructionYear/usage_map.csv`）で更新。
 3. 候補表（`00_ALL_TotalFloorArea`）の各行の TFA に「その建物の実効年での選択確率 ÷ ストック平均の選択確率」を掛けて1行選ぶ。熱源・空調・省エネ手法はロジスティック回帰（竣工年ストックモデル統合の係数）、Insulation・HSCOP・Lighting は全国ストック表から逆算した年ごとの選択確率を使う。
 
-事前に一度だけ `python3 04_MakeConstructionYearTables.py` を実行して `10_Setting/ConstructionYear/` を作ってください。`_withAddress.csv` に `ConstructionYear`、`ConstructionPeriod`、`RefurbEffectiveYear`、`HSRenewalYear` などの列が加わります（従来形式のCSVの列は変わりません）。
+事前に一度だけ `python3 04_MakeConstructionYearTables.py` を実行して `10_Setting/ConstructionYear/` を作ってください。`_withAddress.csv` に `ConstructionYear`、`ConstructionPeriod`、`ConstructionYearSource`（確定／範囲から抽出／情報なし）、`ConstructionYearMin`・`ConstructionYearMax`（抽選に使った範囲）、`RefurbEffectiveYear`、`HSRenewalYear` などの列が加わります（従来形式のCSVの列は変わりません）。
+
+テスト：`~/anaconda3/envs/r_env/bin/Rscript tests/test_05_ConstructionYear.R`、`python3 -m pytest tests/test_10_cy_range_from_outline.py -q`
 
 ### 出力ファイル
 

@@ -342,6 +342,8 @@ make_scenario_for_all_candidates <- function(area, region, year, tar_b){
         TFA_out_enriched$ConstructionYear <- cyv
         TFA_out_enriched$ConstructionPeriod <- tar_b$ConstructionPeriod[idx]
         TFA_out_enriched$ConstructionYearSource <- tar_b$ConstructionYearSource[idx]
+        TFA_out_enriched$ConstructionYearMin <- tar_b$ConstructionYearMin[idx]  # 抽選に使った範囲（竣工年_下限・上限の解釈後）
+        TFA_out_enriched$ConstructionYearMax <- tar_b$ConstructionYearMax[idx]
         TFA_out_enriched$RefurbEffectiveYear <- cy_eff_refurb(cyv, year)      # 熱源方式・空調・省エネ手法・断熱を決めた年
         TFA_out_enriched$HSRenewalYear <- cy_eff_cycle(cyv, year, 15)         # HSCOP を決めた年（熱源の最終更新）
       }
@@ -566,7 +568,8 @@ if(MODE == 1){
     tar_b[[cc]] <- if(cc %in% colnames(Buildings)) Buildings[[cc]] else NA
   }
 
-  # 竣工年の決定（2010年以降は竣工年解析のCSVから、それ以前は竣工年別ストックからランダムに）
+  # 竣工年の決定（建物リストの 竣工年_下限・竣工年_上限 の範囲の中で、竣工年別ストックの構成に比例して抽選。
+  # 両方空欄・列なしは「情報なし」としてストック全体から。05_ConstructionYear.R）
   if(exists("use_construction_year") && isTRUE(use_construction_year)){
     tar_b <- assign_construction_year(CY_S, tar_b, Buildings, year)
   }

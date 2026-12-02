@@ -14,10 +14,12 @@
 area <- "TokyoChuo"
 
 # 建物リストCSVのパス。NULL なら 00_BuildingList/<area>.csv を使う。
-building_list_file <- "00_BuildingList/261010_中央区_yolo/TokyoChuo.csv"
+# 中央区：竣工年解析の結果から 竣工年_下限・竣工年_上限 を足したもの（tools/10_cy_range_from_outline.py、2026-12-02）
+building_list_file <- "00_BuildingList/261010_中央区_yolo/BPO13102_TokyoChuo_竣工年範囲.csv"
 
 # 出力先フォルダ。NULL なら 02_SelectedBuildingModels。
-output_dir <- "02_SelectedBuildingModels/261010_中央区_yolo_竣工年"
+# （2026-11-14 の結果 261010_中央区_yolo_竣工年 を上書きしないよう、竣工年の範囲入力にした版は別のフォルダに出す）
+output_dir <- "02_SelectedBuildingModels/261010_中央区_yolo_竣工年範囲"
 
 # 地方名
 # 01_TFA_Proportion/ 内の延床面積データベースの Area 列の値と一致させてください。
@@ -45,13 +47,14 @@ colname_is_target <- "is_target"                              # 対象建物フ�
 # 事前に python3 04_MakeConstructionYearTables.py で 10_Setting/ConstructionYear/ を作っておくこと。
 use_construction_year <- TRUE
 
-# 2010年以降の竣工を区別するCSV（竣工年解析の結果）。construction_year_col が 2010 以上の建物を2010年以降とする。
-# 建物リスト自体に construction_year_col の列があれば、そちらを使う（このファイルは読まない）。
-construction_year_file <- "/home/un_ishimura/03_SIP_gyomu/竣工年解析/建物外周線データによる竣工年解析/東京都中央区/output/TokyoChuo_Bld.csv"
-construction_year_col  <- "竣工年"
-construction_year_keys <- c("経度", "緯度")   # 建物リストと結合する列
+# 竣工年の範囲を表す建物リストの列（整数の年。空欄は「制限なし」。基準年 = year）
+#   下限・上限あり → 下限〜上限（同じ値なら竣工年が確定）、下限だけ → 下限〜基準年、
+#   上限だけ → 1951〜上限、両方空欄・列なし → 情報なし（竣工年別ストック全体から抽選）
+# 竣工年解析（建物外周線）の結果からこの 2 列を作るには tools/10_cy_range_from_outline.py を使う。
+construction_year_min_col <- "竣工年_下限"
+construction_year_max_col <- "竣工年_上限"
 
-# 2010年より前の竣工年を抽出する元（竣工年別ストック）と都道府県（Prefecture 列の表記）
+# 竣工年を抽選する元（竣工年別ストック）と都道府県（Prefecture 列の表記）
 stock_construction_dir <- "/home/un_ishimura/03_SIP_gyomu/竣工年解析/竣工年ストックモデル統合/竣工年別ストック"
 stock_prefecture <- "東京"
 
