@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>竣工年にもとづく設備・断熱の割当と従来手法の比較（東京都中央区）</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10); --wash: #f0efec;
+  --s-old: #2a78d6; --s-new: #eb6834;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10); --wash: #262624;
+    --s-old: #3987e5; --s-new: #d95926;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
+  font-size: 15px; line-height: 1.75;
+}
+main { max-width: 1120px; margin: 0 auto; padding: 24px 20px 64px; }
+header h1 { font-size: 24px; line-height: 1.4; margin: 8px 0 6px; }
+header p { margin: 0; color: var(--ink2); }
+nav { margin: 14px 0 4px; font-size: 13.5px; }
+nav a { color: var(--ink2); margin-right: 14px; white-space: nowrap; }
+section { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 24px 20px; margin: 16px 0; }
+h2 { font-size: 19px; margin: 4px 0 10px; }
+h3 { font-size: 16px; margin: 18px 0 6px; }
+p { margin: 8px 0; }
+ul { margin: 6px 0; padding-left: 1.4em; }
+li { margin: 4px 0; }
+code { font-size: 13px; background: var(--wash); padding: 1px 5px; border-radius: 4px; word-break: break-all; }
+a { color: inherit; }
+.note { color: var(--ink2); font-size: 13.5px; }
+.lead li b, .lead li strong { font-weight: 650; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 12px 0 4px; }
+.tile { border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; background: var(--surface); }
+.tile .lab { font-size: 13px; color: var(--ink2); }
+.tile .val { font-size: 26px; font-weight: 600; line-height: 1.3; }
+.tile .sub { font-size: 12.5px; color: var(--ink2); }
+.tablewrap { overflow-x: auto; margin: 8px 0; }
+table { border-collapse: collapse; font-size: 13.5px; min-width: 100%; }
+th, td { padding: 5px 10px; border-bottom: 1px solid var(--grid); text-align: left; vertical-align: top; }
+thead th { border-bottom: 1px solid var(--axis); font-weight: 600; color: var(--ink2); white-space: nowrap; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.grp td { background: var(--wash); font-weight: 600; }
+td.sep, th.sep { border-left: 1px solid var(--grid); }
+.method td:first-child { white-space: nowrap; font-weight: 600; }
+.method td { line-height: 1.6; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 10px 0 12px; }
+.ctl { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink2); }
+.seg { display: inline-flex; border: 1px solid var(--axis); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 13px; color: var(--ink); background: transparent; border: 0; padding: 3px 11px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--axis); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.seg button:focus-visible { outline: 2px solid var(--s-old); outline-offset: -2px; }
+.legend { display: flex; gap: 18px; font-size: 13px; color: var(--ink2); margin: 4px 0 6px; flex-wrap: wrap; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.sw-old { background: var(--s-old); } .sw-new { background: var(--s-new); }
+.smgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px 18px; }
+.panel h4 { margin: 0; font-size: 14px; }
+.panel .sub { font-size: 12.5px; color: var(--ink2); margin: 0 0 2px; min-height: 1.6em; }
+svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+svg text { fill: var(--ink2); font-size: 11px; font-family: inherit; }
+svg text.tick { fill: var(--muted); font-size: 10px; }
+svg text.nlab { fill: var(--muted); font-size: 10px; }
+svg .grid { stroke: var(--grid); stroke-width: 1; }
+svg .axis { stroke: var(--axis); stroke-width: 1; }
+svg .bar-old { fill: var(--s-old); }
+svg .bar-new { fill: var(--s-new); }
+svg .divider { stroke: var(--ink2); stroke-width: 1; }
+svg .hit { fill: transparent; }
+svg .hit:focus { outline: none; }
+svg g.on .bar-old, svg g.on .bar-new { filter: brightness(1.15); }
+svg g.on .hit { fill: var(--ink); fill-opacity: 0.04; }
+details.tableview { margin-top: 10px; }
+details.tableview summary { cursor: pointer; color: var(--ink2); font-size: 13.5px; }
+.tip { position: fixed; z-index: 10; pointer-events: none; display: none; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); padding: 8px 11px; font-size: 12.5px; line-height: 1.55; max-width: 280px; }
+.tip-t { color: var(--ink2); margin-bottom: 2px; }
+.tip-r { display: flex; align-items: center; gap: 7px; }
+.tip-r b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.tip-r span.nm { color: var(--ink2); }
+.tip-f { color: var(--ink2); margin-top: 3px; font-size: 12px; }
+.key { display: inline-block; width: 12px; height: 3px; border-radius: 2px; }
+.key-old { background: var(--s-old); } .key-new { background: var(--s-new); }
+.flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 10px 0; }
+.flow div { border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; background: var(--surface); font-size: 13.5px; line-height: 1.6; }
+.flow b { display: block; font-size: 14px; margin-bottom: 2px; }
+.num-missing { outline: 2px solid #d03b3b; }
+.formula { border-left: 3px solid var(--axis); background: var(--wash); padding: 8px 14px; margin: 10px 0; border-radius: 0 6px 6px 0; font-size: 14.5px; line-height: 1.8; }
+.key-ref { width: 18px; height: 0; border-top: 2px dashed var(--ink2); border-radius: 0; background: none; }
+.dotkey { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--s-new); box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--axis); }
+svg .line-new { fill: none; stroke: var(--s-new); stroke-width: 2; stroke-linejoin: round; }
+svg .refline { stroke: var(--ink2); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .exdot { fill: var(--s-new); stroke: var(--surface); stroke-width: 2; }
+.dotkey-old { background: var(--s-old); }
+svg .line-old { fill: none; stroke: var(--s-old); stroke-width: 1.5; stroke-opacity: 0.55; }
+svg .obsdot { fill: var(--s-old); stroke: var(--surface); stroke-width: 2; }
+svg .fitline { fill: none; stroke: var(--ink2); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg text.dlab { fill: var(--ink); font-size: 12px; }
+svg text.exlab { fill: var(--ink); font-size: 12px; }
+svg text.exsub { fill: var(--ink2); font-size: 11px; }
+svg .xh { opacity: 0; }
+svg g.on .xh { opacity: 1; }
+svg .xh-line { stroke: var(--ink2); stroke-width: 1; }
+svg .xh-dot { fill: var(--s-new); stroke: var(--surface); stroke-width: 2; }
+@media print { nav, .controls, details.tableview summary { display: none; } section { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>竣工年にもとづく設備・断熱の割当と従来手法の比較</h1>
+  <p>東京都中央区の対象建物 <b data-num="check/n" data-fmt="int"></b>棟（延床面積 <b data-num="check/tfa_total_m2" data-fmt="man"></b>）、シナリオ年 2022・2030・2050年。2026-11-20 作成。</p>
+  <nav>
+    <a href="#s-summary">要点</a><a href="#s-data">比較した出力</a><a href="#s-method">割当の方法</a><a href="#s-weight">重みの計算例</a><a href="#s-cy">竣工年の割当</a>
+    <a href="#s-period">竣工期別の比較</a><a href="#s-combo">断熱と照明の組み合わせ</a><a href="#s-stock">区全体の構成比</a>
+    <a href="#s-change">建物ごとの変化</a><a href="#s-kyobashi">京橋二丁目</a><a href="#s-caveat">注意点</a><a href="#s-files">ファイルと再現</a>
+  </nav>
+</header>
+
+<section id="s-summary">
+  <h2>要点</h2>
+  <div class="tiles">
+    <div class="tile"><div class="lab">対象建物</div><div class="val"><span data-num="check/n" data-fmt="int"></span>棟</div><div class="sub">延床面積 <span data-num="check/tfa_total_m2" data-fmt="man"></span>（2つの手法で同じ建物）</div></div>
+    <div class="tile"><div class="lab">2010年以降と判定した建物</div><div class="val"><span data-num="cy/source_counts/flag2010" data-fmt="int"></span>棟</div><div class="sub">建物外周線の比較で判定。残り <span data-num="cy/source_counts/stock" data-fmt="int"></span>棟は1951〜2009年から抽選</div></div>
+    <div class="tile"><div class="lab">2022年までに大規模改修を想定した建物</div><div class="val"><span data-num="cy/refurb_25y_done_2022" data-fmt="int"></span>棟</div><div class="sub">竣工25年後に1回の大規模改修を仮定</div></div>
+  </div>
+  <ul class="lead">
+    <li><b>区全体の割合は、2つの手法でほぼ同じ。</b>2022年の延床面積比で、LED は従来 <span data-num="stock/2022/all/Lighting/rows/@LED/old_tfa"></span> → 竣工年あり <span data-num="stock/2022/all/Lighting/rows/@LED/new_tfa"></span>（従来手法の再抽選 <span data-num="stock/2022/all/Lighting/rows/@LED/redraw_tfa"></span>）、NoIns1 は <span data-num="stock/2022/all/Insulation/rows/@NoIns1/old_tfa"></span> → <span data-num="stock/2022/all/Insulation/rows/@NoIns1/new_tfa"></span>、中央熱源は <span data-num="stock/2022/all/PlantClass/rows/@CEN/old_tfa"></span> → <span data-num="stock/2022/all/PlantClass/rows/@CEN/new_tfa"></span>。竣工年ありの重みは「その建物の時期での確率 ÷ 竣工年別ストックで平均した確率」なので、建物の竣工年の構成がストックと近ければ、全体の割合は候補表の割合に近いまま残る。</li>
+    <li><b>違いは竣工期ごとに見たときに出る。</b>従来は竣工年を使わないので、LED の割合（2022年、棟数比）はどの竣工期でも <span data-num="period/2022/all/cp/items/led/old_cnt" data-fmt="range"></span>。竣工年ありでは2010年以降が <span data-num="period/2022/all/cp/items/led/new_cnt/3"></span>、1989年以前が <span data-num="period/2022/all/cp/items/led/new_cnt/0"></span>。断熱の NoIns1 は、改修実効年の年代で <span data-num="period/2022/all/ep/items/noins1/new_cnt/0"></span>（1989年以前）から <span data-num="period/2022/all/ep/items/noins1/new_cnt/3"></span>（2010年以降）へ下がる（従来は <span data-num="period/2022/all/ep/items/noins1/old_cnt" data-fmt="range"></span>）。</li>
+    <li><b>熱源は、中央熱源の割合はほとんど変わらず、GHP などの内訳が変わる。</b>熱源の候補は YOLO（屋上設備の画像判定）とばい煙名簿で先に絞るので、竣工年が効きやすいのは判定のない建物と、絞った候補の中の内訳。GHP は改修実効年の年代で2000年代が <span data-num="period/2022/all/ep/items/ghp/new_cnt/2"></span>と多い（従来は <span data-num="period/2022/all/ep/items/ghp/old_cnt" data-fmt="range"></span>）。</li>
+    <li><b>建物ごとの値は約半数が変わったが、その大半は抽選のばらつきと区別できない。</b>照明の値が変わった棟は <span data-num="agree/Lighting/changed_all" data-fmt="int"></span>棟で、従来手法を同じ入力で再抽選しただけでも <span data-num="ref/redraw_changed/Lighting/0" data-fmt="int"></span>棟変わる。竣工年の効果を読み取れるのは、竣工期別の集計の水準。</li>
+    <li><b>2030年は、竣工年ありの方が LED と断熱の割合が低い。</b>LED（延床面積比）<span data-num="stock/2030/all/Lighting/rows/@LED/old_tfa"></span> → <span data-num="stock/2030/all/Lighting/rows/@LED/new_tfa"></span>、NoIns1 <span data-num="stock/2030/all/Insulation/rows/@NoIns1/old_tfa"></span> → <span data-num="stock/2030/all/Insulation/rows/@NoIns1/new_tfa"></span>。従来は2030年の全国ストック（新築を含む）の割合で選ぶのに対し、竣工年ありは2022年の建物が8年古くなった状態として更新時期だけで選び直すため。</li>
+  </ul>
+</section>
+
+<section id="s-data">
+  <h2>比較した出力</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th></th><th>従来手法</th><th>竣工年あり</th></tr></thead>
+    <tbody>
+      <tr><td>出力フォルダ</td><td><code>C_業務モデル/03_Results_Analysis/past_results/中央区/261010_中央区_yolo/</code></td><td><code>C_業務モデル/03_G_Regional_BuildingList/02_SelectedBuildingModels/261010_中央区_yolo_竣工年/</code>（このHTMLと同じフォルダ）</td></tr>
+      <tr><td>建物リスト</td><td colspan="2"><code>03_G_Regional_BuildingList/00_BuildingList/261010_中央区_yolo/TokyoChuo.csv</code>（共通）</td></tr>
+      <tr><td>竣工年</td><td>使わない</td><td>外周線の比較で「2010年以降」と判定した建物は2010〜2022年、それ以外は1951〜2009年から、東京の用途別・竣工年別の残存床面積に比例して抽選</td></tr>
+      <tr><td>候補表と絞り込み</td><td colspan="2"><code>01_TFA_Proportion/00_ALL_TotalFloorArea_Year{年}.csv</code> の候補行。YOLO の判定とばい煙名簿（ABCH・BLR・CGS の台数）による熱源の候補の絞り込みは共通</td></tr>
+      <tr><td>使ったファイル</td><td colspan="2"><code>00_TokyoChuo_Buildings_Year{2022,2030,2050}_withAddress.csv</code></td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">2つの出力を建物番号（RegionBuilding）で突き合わせ、3つのシナリオ年とも、同じ <span data-num="check/n" data-fmt="int"></span>棟で延床面積・用途・規模の区分（Cluster）・町丁目・YOLO の判定が全棟一致することを確かめた。参考に載せる「従来手法の再抽選」は、2026-11-14 に従来手法（<code>use_construction_year = FALSE</code>）を同じ入力で1回だけ実行し直したもの。建物ごとの出力は残っていないので、当時の記録の集計値を引用した（出典は各表の注記）。</p>
+  <p class="note">「2010年以降」の判定は、R の設定（<code>area_config.R</code>）では竣工年解析の <code>TokyoChuo_Bld.csv</code> から読んでいる。geplus_2026_OBO の <code>TokyoChuo_建物更新状況ver.csv</code> の <code>竣工年</code> 列とは、経度・緯度で対応づけた <span data-num="check/cy_source/common_keys" data-fmt="int"></span>棟すべてで判定が一致した（2010の棟はどちらも <span data-num="check/cy_source/obo_2010" data-fmt="int"></span>棟、うち対象建物 <span data-num="check/cy_source/obo_target_2010" data-fmt="int"></span>棟）。</p>
+</section>
+
+<section id="s-method">
+  <h2>割当の方法の違い</h2>
+  <p>どちらの手法も、建物ごとに、同じ用途・Cluster の候補行（熱源・空調・省エネ手法・断熱・照明・熱源効率の組み合わせ）から1行を抽選する。従来は候補行の床面積（TFA）に比例した確率で選ぶので、同じ用途・規模なら、どの建物にも同じ確率がかかる。竣工年ありは、候補行の TFA に「その建物の時期での選択確率 ÷ ストック平均の選択確率」を掛けてから選ぶ。</p>
+  <div class="flow">
+    <div><b>1. 竣工年を決める</b>外周線の比較で2010年以降と判定した建物は2010〜2022年、それ以外は1951〜2009年から、竣工年別ストック（東京、推計年2022）の床面積に比例して抽選する。3つのシナリオ年で同じ竣工年を使う。</div>
+    <div><b>2. 更新の時期を決める</b>大規模改修は竣工25年後に1回（熱源方式・空調・省エネ手法・断熱を選び直す。この年を「改修実効年」と呼ぶ）。熱源機器は15年ごと（熱源効率）。照明は事務所・病院・データセンター20年、学校25年、そのほかは15年ごと。</div>
+    <div><b>3. 候補行の重みを変えて1行選ぶ</b>候補行ごとに「この建物の時期には、その区分（LED、NoIns1 など）が、ストック全体の平均より何倍選ばれやすいか」という倍率 r を求める。TFA に r を掛けた値を重みにして、従来と同じく重みに比例した確率で1行を選ぶ。YOLO・ばい煙名簿による熱源の絞り込みは、その前に行う。<a href="#s-weight">計算例</a></div>
+  </div>
+  <div class="tablewrap"><table class="method">
+    <thead><tr><th>項目</th><th>従来手法</th><th>竣工年あり</th></tr></thead>
+    <tbody>
+      <tr><td>照明（Lighting）</td><td>用途・シナリオ年ごとに一律の LED の割合で抽選。2022年は事務所49.9%、ホテル69.7%、物販69.0%、病院54.3%、学校48.1%、そのほか61.7%（延床面積比）。規模・地域・竣工年によらない</td><td>最後に照明を更新した年（竣工年＋周期×n）の LED の確率</td></tr>
+      <tr><td>断熱（Insulation）</td><td>候補表の断熱区分の割合で抽選。照明・熱源効率とは互いに独立</td><td>改修実効年（竣工年。竣工25年後以降は竣工年＋25）の断熱区分の確率</td></tr>
+      <tr><td>熱源効率（HSCOP）</td><td>候補表の効率レベルの割合で抽選</td><td>最後に熱源を更新した年（竣工年＋15年×n）の効率レベルの確率</td></tr>
+      <tr><td>熱源方式・空調方式・省エネ手法</td><td>候補表の割合（YOLO・ばい煙名簿で候補を絞る）</td><td>同じ絞り込みのあと、延床面積・人口密度・暖房度日・改修実効年の年代を説明変数とするロジスティック回帰（竣工年ストックモデル統合の係数）で重みを変える。回帰係数のない用途（飲食・データセンター・物流・娯楽）は変えない。学校の空調方式は係数ファイルが崩れているため使わない</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">照明・断熱・熱源効率の年ごとの確率は、<code>04_MakeConstructionYearTables.py</code> が全国ストック表（年ごとの割合）と竣工年別ストック・更新周期から逆算した（<code>10_Setting/ConstructionYear/fit_*.csv</code>）。実装は <code>05_ConstructionYear.R</code> と <code>03_SelectBuildingModels.R</code>。</p>
+</section>
+
+<section id="s-weight">
+  <h2>手順3「候補行の重みを変えて1行選ぶ」の計算例</h2>
+  <p>事務所の照明だけに注目して、選んだ行が LED になる確率が2つの手法でどう決まるかを、実際の確率表の値で計算する（2022年）。</p>
+
+  <h3>(1) 候補行と、従来の選び方</h3>
+  <p>候補表 <code>01_TFA_Proportion/00_ALL_TotalFloorArea_Year2022.csv</code> の1行は、熱源・空調・省エネ手法・断熱・照明・熱源効率の組み合わせ1つで、TFA はその組み合わせの床面積。中央区の事務所が使う行（地域 Tokyo・事務所）は <span data-num="wex/n_cand" data-fmt="int"></span>行ある。そのうち照明が LED の行の TFA は、合わせて全体の <span data-num="wex/q"></span>。この割合を q とよぶ。</p>
+  <p>従来は、TFA に比例した確率で1行を選ぶ。LED の行が選ばれる確率は q ＝ <span data-num="wex/q"></span>で、竣工年によらず、どの事務所でも同じ。</p>
+
+  <h3>(2) 竣工年ありでは、TFA に倍率 r を掛けてから選ぶ</h3>
+  <div class="formula">r（LED の行）＝ P<sub>LED</sub>（照明の年）÷ p̄<sub>LED</sub>　　r（従来照明の行）＝ P<sub>従来</sub>（照明の年）÷ p̄<sub>従来</sub></div>
+  <ul>
+    <li><b>照明の年</b>：その建物が照明を最後に更新した年。事務所は <span data-num="wex/cycle" data-fmt="int"></span>年ごとに更新する仮定なので、「竣工年＋20年×2022年までの更新回数」になる。1992年竣工なら2012年。2005年竣工はまだ更新していないので、2005年のまま。</li>
+    <li><b>P（照明の年）</b>：その年に照明を入れた建物が LED を選ぶ確率（<code>10_Setting/ConstructionYear/fit_LED.csv</code>）。下の図の曲線。求め方は (3)。</li>
+    <li><b>p̄</b>：P を、東京の事務所ストック（2022年）の竣工年の構成で平均した値。LED は <span data-num="wex/pbar_led"></span>、従来照明は <span data-num="wex/pbar_conv"></span>。下の図の破線。</li>
+  </ul>
+  <p>r が1より大きい区分は平均より選ばれやすく、1より小さい区分は選ばれにくくなる。図で曲線が破線より上の年に照明を更新した建物では LED の行が、下の年では従来照明の行が選ばれやすい。</p>
+  <div class="legend"><span><i class="key key-new" style="width:16px"></i>P<sub>LED</sub>：照明の年ごとの LED の確率（事務所）</span><span><i class="key key-ref"></i>p̄<sub>LED</sub>：ストック平均（r ＝ 1 の線）</span><span><i class="dotkey"></i>下の表の4つの例</span></div>
+  <div id="wex-chart"></div>
+  <details class="tableview"><summary>図の数値を開く（照明の年ごとの P と r）</summary><div class="tablewrap"><table id="wex-curve"></table></div></details>
+
+  <h3>(3) P（照明の年）の求め方：全国ストック表から逆算する</h3>
+  <p>「その年に照明を入れた建物のうち何%が LED を選んだか」を直接示すデータはない。そこで <code>04_MakeConstructionYearTables.py</code> が、次の2つのデータから P を逆算した。</p>
+  <ul>
+    <li><b>全国ストック表</b>（<code>01_TFA_Proportion/Stock_Proportion_LED.csv</code>）：年 t の全国の事務所の床面積のうち、照明が LED の割合 S(t)。1980・1990・2000・2005年、2010〜2025年の毎年、2030年の計 <span data-num="wex/pfit/n_obs" data-fmt="int"></span>年分。2022年は <span data-num="wex/pfit/obs_2022"></span>で、従来手法の q はこの値。</li>
+    <li><b>竣工年別ストック</b>（全国47都道府県の合計）：年 t に残っている事務所の床面積を、竣工年ごとに分けたもの。</li>
+  </ul>
+  <p><b>2つのデータを結ぶ式</b>：照明を20年ごとに更新するとすると、年 t のストックの床面積それぞれについて「照明の年」が決まる。ストック全体の LED の割合 S(t) は、照明の年の P を、床面積で平均したものになる。</p>
+  <div class="formula">S(t) ＝ Σ<sub>竣工年</sub>（年 t に残っている床面積 × P（照明の年））÷ Σ<sub>竣工年</sub>（年 t に残っている床面積）</div>
+  <p>2022年の全国の事務所ストックで書くと、次の表のとおり（照明の年を5年ごとにまとめた）。照明の年が古い床面積は P が小さく、新しい床面積は P が大きい。その平均が S(2022) になる。</p>
+  <div class="tablewrap"><table id="pfit-mix"></table></div>
+  <p><b>逆算</b>：S(t) は <span data-num="wex/pfit/n_obs" data-fmt="int"></span>年分わかっていて、未知数は1951〜2030年の P の <span data-num="wex/pfit/n_unknown" data-fmt="int"></span>個。上の式が各年でできるだけ成り立つ P を、最小二乗で探す。未知数の方が多く、式だけでは P が1通りに決まらないので、隣の年どうしで P が急に変わらないようにする条件（滑らかさの罰則、λ ＝ 0.005）を加えている。P は0〜100%に収め、LED と従来照明の合計を100%にする（softmax）。</p>
+  <p><b>目安の計算</b>：毎年、全国の事務所の床面積の約5%が照明を入れる（新築と、20年前に照明を入れた床面積の更新）。2016年以降、ストックの LED の割合は毎年4〜5pt ずつ上がっている。5% の床面積で約4.6pt 上げるには、その年に照明を入れた床面積の約9割が LED を選んでいる必要がある。つまり、おおよそ P ≒（S の1年の増え）÷（その年に照明を入れた床面積の割合）。</p>
+  <div class="legend"><span><i class="key key-new" style="width:16px"></i>P：その年に照明を入れた床面積のうち LED の割合（逆算）</span><span><i class="dotkey dotkey-old"></i>S：全国ストック全体の LED の割合（全国ストック表）</span><span><i class="key key-ref"></i>P から再現した S</span></div>
+  <div id="pfit-chart"></div>
+  <details class="tableview"><summary>年ごとの目安の計算を開く（2011〜2025年）</summary><div class="tablewrap"><table id="pfit-yearly"></table></div></details>
+  <p><b>当てはまり</b>：逆算した P から再現した S は、2022年までは全国ストック表との差が <span data-num="wex/pfit/maxdiff_upto2022" data-fmt="ptabs"></span>以内。2023年以降は再現の方が1〜2pt 低い。目安の値が100%前後になる年が続き、P を100%以下に収めると増え方に追いつかないため。また、全国ストック表では2005年まで LED が0%だが、逆算した P は0にはならない（2005年以前は <span data-num="wex/pfit/p_pre2005_max"></span>以下。softmax では、ちょうど0にはならない）。</p>
+  <p class="note">断熱（改修実効年ごと、用途×規模の区分ごと）と熱源効率（熱源を15年ごとに更新）の確率も、同じ方法で全国ストック表から逆算した。逆算した P は全国の値で、中央区にもそのまま使う。</p>
+
+  <h3>(4) 4つの例で計算する</h3>
+  <p>候補行の TFA の合計を1とすると、LED の行の合計は q、従来照明の行の合計は 1−q。それぞれに r を掛けたものが重みになる。LED の確率は「LED の重み ÷（LED の重み＋従来照明の重み）」。</p>
+  <div class="tablewrap"><table id="wex-table"></table></div>
+  <p class="note">建物の例は説明用に選んだ竣工年で、特定の建物ではない。ここでは照明の r だけを掛けた。実際にはほかの項目の r も掛かる（(7) を参照）が、(6) のとおり、実際の割当結果の LED の割合はこの計算とほぼ一致する。</p>
+
+  <h3>(5) なぜ平均 p̄ で割るのか</h3>
+  <p>候補表の q は、いろいろな時期の建物をまとめたストック全体の割合で、p̄ とほぼ同じ値（q <span data-num="wex/q"></span>、p̄ <span data-num="wex/pbar_led"></span>）。そのため q × r ＝ q × P ÷ p̄ ≒ P となり、LED の行の重みの合計は、ほぼその建物の時期の確率 P そのものになる（(4) の表で「LED の行の重み」と P を比べるとわかる）。</p>
+  <p>平均で割らずに P をそのまま掛けると、候補表にすでに入っている平均の割合と、建物の時期の割合を二重に掛けることになる。たとえば平均の割合が20%の区分で、その建物の時期の確率も20%なら、選ばれる確率は20%のままであるべきだが、P をそのまま掛けると 0.2×0.2 ÷（0.2×0.2＋0.8×0.8）≒ 5.9% に下がってしまう。p̄（20%）で割れば r ＝ 1 となり、20% のまま残る。照明は q がほぼ50%なので、この違いは小さい。</p>
+  <p>式で書くと、LED の確率 ＝ q·r<sub>LED</sub> ÷（q·r<sub>LED</sub>＋(1−q)·r<sub>従来</sub>）。q と p̄ が等しければ、ちょうど P になる。今回は q が p̄ より少し高いので、P より少し高めに出る（1992年竣工の例で、P <span data-num="wex/examples/0/p_led"></span> → <span data-num="wex/examples/0/after"></span>）。q は全国ストック表の値で、p̄ は P を東京のストックの竣工年の構成で平均した値なので、逆算の誤差（<span data-num="wex/pfit/obs_2022 - wex/pfit/mix_sum" data-fmt="ptabs"></span>）と、東京と全国のストックの構成の違い（<span data-num="wex/pfit/mix_sum - wex/pbar_led" data-fmt="ptabs"></span>）の分だけずれる。</p>
+  <p>また、建物の竣工年の構成がストックと同じなら、建物ごとの P を平均すると p̄ に戻る。そのため、区全体の割合は候補表の q から大きくは動かない。中央区の事務所では P の平均が <span data-num="wex/check_total/p_mean"></span>で、実際の LED の割合（棟数比）は従来 <span data-num="wex/check_total/old"></span>、竣工年あり <span data-num="wex/check_total/new"></span>。</p>
+
+  <h3>(6) 実際の割当結果で確かめる（2022年、事務所 <span data-num="wex/check_total/n" data-fmt="int"></span>棟、棟数比）</h3>
+  <div class="tablewrap"><table id="wex-check"></table></div>
+  <p class="note">「式から計算した確率」は、建物ごとに照明の年から (4) と同じ式で求めた値の平均。照明の r だけで計算し、ほかの項目の r や YOLO・ばい煙名簿の絞り込みは入れていない。それでも竣工年ありの実際の割合との差は <span data-num="wex/check_total/max_diff" data-fmt="ptabs"></span>以内なので、照明はほぼ照明の r だけで決まっている。従来手法は照明の年によらず約50%。集計は <code>tools/09_weight_example.py</code>。</p>
+
+  <h3>(7) ほかの項目と、1行の重み</h3>
+  <p>断熱・熱源効率・熱源方式・空調方式・省エネ手法でも、同じ形の r（その建物の時期の確率 ÷ ストックで平均した確率）を作る。時期の取り方は「割当の方法の違い」の表のとおりで、断熱は改修実効年、熱源効率は最後に熱源を更新した年、熱源方式・空調方式・省エネ手法は改修実効年の年代（ロジスティック回帰の確率）を使う。1つの候補行の重みは、その行がもつ区分の r をすべて掛けたもの。</p>
+  <div class="formula">重み ＝ TFA × r<sub>照明</sub> × r<sub>断熱</sub> × r<sub>熱源効率</sub> × r<sub>熱源方式</sub> × r<sub>空調方式</sub> × r<sub>省エネ手法</sub></div>
+  <p>たとえば2005年竣工の事務所では、照明の r は LED の行で <span data-num="wex/examples/2/r_led" data-fmt="x2"></span>、従来照明の行で <span data-num="wex/examples/2/r_conv" data-fmt="x2"></span>。断熱や熱源の区分が同じ行どうしで比べると、LED の行の重みは従来照明の行の約 1/<span data-num="wex/examples/2/r_conv / wex/examples/2/r_led" data-fmt="int"></span>になるので、選ばれる行はほとんど従来照明になる。</p>
+
+  <h3>(8) 細かい決まり</h3>
+  <ul>
+    <li>実際の式では、分子と分母に 0.001 を足す（r ＝（P＋0.001）÷（p̄＋0.001））。p̄ が0の区分でも0で割らないためで、確率が0の区分の行にも、ごく小さい重みが残る。上の計算例もこの式で計算した。</li>
+    <li>r を掛けるのは、用途・Cluster で候補行を選び、YOLO とばい煙名簿で熱源の候補を絞った後。r は残った候補の中での選ばれやすさを変えるだけで、絞り込みで外した熱源の行が戻ることはない。</li>
+    <li>重みの合計が0になったとき（計算上の例外）は、元の TFA の比で選ぶ。</li>
+    <li>照明の年・熱源を更新した年・改修実効年は、確率表の最後の年（2030年）で止める。2050年のシナリオでも2030年の確率を使う。</li>
+  </ul>
+</section>
+
+<section id="s-cy">
+  <h2>竣工年の割当結果</h2>
+  <p class="sub note">竣工年ごとの棟数（竣工年あり、全用途）。2009年以前は竣工年別ストックからの抽選、2010年以降は外周線の比較で判定した建物の中での抽選。</p>
+  <div id="hist"></div>
+  <div class="tablewrap"><table id="cy-table"></table></div>
+  <p class="note">各セルは棟数。延床面積の竣工期別の内訳は全用途の行だけ載せた。2022年時点で、改修実効年（大規模改修後の年）の年代は 1989年以前 <span data-num="cy/refurb_period/~1989" data-fmt="int"></span>棟、1990年代 <span data-num="cy/refurb_period/1990s" data-fmt="int"></span>棟、2000年代 <span data-num="cy/refurb_period/2000s" data-fmt="int"></span>棟、2010年以降 <span data-num="cy/refurb_period/2010~" data-fmt="int"></span>棟。最後に熱源を更新した年は、15年ごとの更新のため全棟が2008〜2022年に入る。</p>
+</section>
+
+<section id="s-period">
+  <h2>竣工期別に見た割当</h2>
+  <p>同じ建物を、竣工年ありで付けた竣工期（または改修実効年の年代）で分け、2つの手法の割当の割合を比べる。従来手法には竣工年がないので、竣工年ありの区分をそのまま当てはめた。</p>
+  <div class="controls" id="period-controls">
+    <div class="ctl">シナリオ年<div class="seg" data-key="year"><button data-v="2022" aria-pressed="true">2022年</button><button data-v="2030" aria-pressed="false">2030年</button><button data-v="2050" aria-pressed="false">2050年</button></div></div>
+    <div class="ctl">範囲<div class="seg" data-key="scope"><button data-v="all" aria-pressed="true">全用途</button><button data-v="office" aria-pressed="false">事務所</button><button data-v="noyolo" aria-pressed="false">YOLO判定なし</button></div></div>
+    <div class="ctl">区分<div class="seg" data-key="group"><button data-v="cp" aria-pressed="true">竣工期</button><button data-v="ep" aria-pressed="false">改修実効年の年代</button></div></div>
+    <div class="ctl">割合<div class="seg" data-key="basis"><button data-v="cnt" aria-pressed="true">棟数比</button><button data-v="tfa" aria-pressed="false">延床面積比</button></div></div>
+  </div>
+  <div class="legend"><span><i class="sw sw-old"></i>従来手法</span><span><i class="sw sw-new"></i>竣工年あり</span></div>
+  <div class="smgrid" id="period-grid"></div>
+  <details class="tableview"><summary>数値の表を開く（いまの選択の全項目）</summary><div class="tablewrap"><table id="period-table"></table></div></details>
+  <h3>読み取れること（2022年・全用途・棟数比）</h3>
+  <ul>
+    <li>従来手法はどの項目も竣工期でほぼ一定（LED <span data-num="period/2022/all/cp/items/led/old_cnt" data-fmt="range"></span>、NoIns1 <span data-num="period/2022/all/cp/items/noins1/old_cnt" data-fmt="range"></span>）。竣工期による差は、抽選のばらつきと、竣工期ごとの用途・規模の構成の違いによるもの。</li>
+    <li><b>照明</b>：竣工年ありでは2010年以降が <span data-num="period/2022/all/cp/items/led/new_cnt/3"></span>、1990年代 <span data-num="period/2022/all/cp/items/led/new_cnt/1"></span>、2000年代 <span data-num="period/2022/all/cp/items/led/new_cnt/2"></span>、1989年以前 <span data-num="period/2022/all/cp/items/led/new_cnt/0"></span>。1990年代が2000年代より高いのは、事務所の照明を20年ごとに更新する仮定で、1990年代竣工の建物は LED の確率が高い2010年代に1回目の更新を迎え、2000年代竣工の多くは2022年時点で竣工時の照明のままだから。</li>
+    <li><b>断熱</b>：NoIns1 は1990年代 <span data-num="period/2022/all/cp/items/noins1/new_cnt/1"></span>、2010年以降 <span data-num="period/2022/all/cp/items/noins1/new_cnt/3"></span>と低く、1989年以前 <span data-num="period/2022/all/cp/items/noins1/new_cnt/0"></span>、2000年代 <span data-num="period/2022/all/cp/items/noins1/new_cnt/2"></span>と高い。1990〜1997年竣工の建物は2015〜2022年に大規模改修を迎える扱いになり、その時期の断熱区分の確率で選ばれる。「改修実効年の年代」に切り替えると、NoIns1 は古い順に <span data-num="period/2022/all/ep/items/noins1/new_cnt/0"></span>、<span data-num="period/2022/all/ep/items/noins1/new_cnt/1"></span>、<span data-num="period/2022/all/ep/items/noins1/new_cnt/2"></span>、<span data-num="period/2022/all/ep/items/noins1/new_cnt/3"></span>と下がる。</li>
+    <li><b>熱源効率</b>：Level3以上の割合の竣工期による差は小さい（<span data-num="period/2022/all/cp/items/cop3/new_cnt" data-fmt="range"></span>）。熱源機器は15年ごとに更新する仮定なので、最後の更新年が2008〜2022年に集まり、竣工期との関係が薄れる。</li>
+    <li><b>熱源方式</b>：中央熱源の割合は竣工期でほとんど変わらない（従来 <span data-num="period/2022/all/cp/items/central/old_cnt" data-fmt="range"></span>、竣工年あり <span data-num="period/2022/all/cp/items/central/new_cnt" data-fmt="range"></span>）。YOLO の判定がない <span data-num="check/plantyolo_counts/なし" data-fmt="int"></span>棟に絞り、改修実効年の年代で見ると、竣工年ありの中央熱源は1989年以前 <span data-num="period/2022/noyolo/ep/items/central/new_cnt/0"></span>から2010年以降 <span data-num="period/2022/noyolo/ep/items/central/new_cnt/3"></span>へ下がる（範囲「YOLO判定なし」で確認できる）。GHP は改修実効年が2000年代の建物で <span data-num="period/2022/all/ep/items/ghp/new_cnt/2"></span>と多く、1989年以前は <span data-num="period/2022/all/ep/items/ghp/new_cnt/0"></span>（回帰で2000年代の GHP が多いことの反映）。中央熱源の建物は、どちらの手法でも空調が中央方式（MUL 以外）の建物と一致するので、空調方式の図は省いた。</li>
+    <li><b>全熱交換器</b>：改修実効年が1989年以前の <span data-num="period/2022/all/ep/n/0" data-fmt="int"></span>棟では <span data-num="period/2022/all/ep/items/hex/new_cnt/0"></span>（従来 <span data-num="period/2022/all/ep/items/hex/old_cnt/0"></span>）。事務所の省エネ手法の学習データで、1989年以前がすべて「どれもなし」だったため（注意点を参照）。</li>
+  </ul>
+</section>
+
+<section id="s-combo">
+  <h2>断熱と照明の組み合わせ</h2>
+  <div class="controls" id="combo-controls">
+    <div class="ctl">シナリオ年<div class="seg" data-key="year"><button data-v="2022" aria-pressed="true">2022年</button><button data-v="2030" aria-pressed="false">2030年</button></div></div>
+    <div class="ctl">範囲<div class="seg" data-key="scope"><button data-v="all" aria-pressed="true">全用途</button><button data-v="office" aria-pressed="false">事務所</button></div></div>
+  </div>
+  <div class="tablewrap"><table id="combo-table"></table></div>
+  <ul>
+    <li>従来手法では、LED の割合（2022年、全用途、棟数比）は NoIns1 の建物で <span data-num="combo/2022/all/old/led_given_noins1"></span>、断熱あり（Ins1以上）の建物で <span data-num="combo/2022/all/old/led_given_ins"></span>。照明と断熱を互いに独立に抽選していたので、NoIns1 の建物に LED が入る組み合わせも、断熱ありの建物と同じ確率で生じていた。</li>
+    <li>竣工年ありでも <span data-num="combo/2022/all/new/led_given_noins1"></span>／<span data-num="combo/2022/all/new/led_given_ins"></span>で、差は小さい。照明（事務所は20年ごと）と断熱（竣工25年後の大規模改修）は別の時期に更新する仮定なので、断熱は古いまま照明だけ更新した建物は残る。</li>
+    <li>竣工期別に見ると組み合わせが変わる。1989年以前は「NoIns1・従来照明」が <span data-num="combo/2022/all/new/by_period/~1989/noins_old"></span>（従来 <span data-num="combo/2022/all/old/by_period/~1989/noins_old"></span>）、2010年以降は「断熱あり・LED」が <span data-num="combo/2022/all/new/by_period/2010~/ins_led"></span>（従来 <span data-num="combo/2022/all/old/by_period/2010~/ins_led"></span>）。</li>
+  </ul>
+</section>
+
+<section id="s-stock">
+  <h2>中央区全体の構成比</h2>
+  <div class="controls" id="stock-controls">
+    <div class="ctl">シナリオ年<div class="seg" data-key="year"><button data-v="2022" aria-pressed="true">2022年</button><button data-v="2030" aria-pressed="false">2030年</button><button data-v="2050" aria-pressed="false">2050年</button></div></div>
+    <div class="ctl">範囲<div class="seg" data-key="scope"><button data-v="all" aria-pressed="true">全用途</button><button data-v="office" aria-pressed="false">事務所</button></div></div>
+    <div class="ctl">割合<div class="seg" data-key="basis"><button data-v="tfa" aria-pressed="true">延床面積比</button><button data-v="cnt" aria-pressed="false">棟数比</button></div></div>
+  </div>
+  <div class="tablewrap"><table id="stock-table"></table></div>
+  <p class="note">再抽選の値は <code>02_SelectedBuildingModels/261010_中央区_yolo_竣工年_ストック比較.csv</code>（2026-11-14、延床面積比だけ）から引用。棟数比の再抽選の値は残っていない。空調方式「中央方式」の再抽選は MUL 以外の空調方式の合計。</p>
+  <ul>
+    <li><b>2022年</b>：照明・断熱・熱源効率・熱源方式の区分では、竣工年ありと従来の差は、従来手法を再抽選したときの差と同じ程度（LED：竣工年あり−従来 <span data-num="stock/2022/all/Lighting/rows/@LED/new_tfa - stock/2022/all/Lighting/rows/@LED/old_tfa" data-fmt="pt"></span>、再抽選−従来 <span data-num="stock/2022/all/Lighting/rows/@LED/redraw_tfa - stock/2022/all/Lighting/rows/@LED/old_tfa" data-fmt="pt"></span>）。延床面積比は大きな建物の当たり外れが効くので、1回の抽選で数ポイントは動く。全熱交換器（<span data-num="stock/2022/all/HEX/rows/@あり/new_tfa - stock/2022/all/HEX/rows/@あり/old_tfa" data-fmt="pt"></span>、再抽選 <span data-num="stock/2022/all/HEX/rows/@あり/redraw_tfa - stock/2022/all/HEX/rows/@あり/old_tfa" data-fmt="pt"></span>）、ABCH（<span data-num="stock/2022/all/PlantCode/rows/@ABCH/new_tfa - stock/2022/all/PlantCode/rows/@ABCH/old_tfa" data-fmt="pt"></span>、再抽選 <span data-num="stock/2022/all/PlantCode/rows/@ABCH/redraw_tfa - stock/2022/all/PlantCode/rows/@ABCH/old_tfa" data-fmt="pt"></span>）、COM（<span data-num="stock/2022/all/PlantCode/rows/@COM/new_tfa - stock/2022/all/PlantCode/rows/@COM/old_tfa" data-fmt="pt"></span>、再抽選 <span data-num="stock/2022/all/PlantCode/rows/@COM/redraw_tfa - stock/2022/all/PlantCode/rows/@COM/old_tfa" data-fmt="pt"></span>）は再抽選より差が大きいが、再抽選は1回分なので、竣工年の効果かどうかはまだ判断できない。</li>
+    <li><b>2030年</b>：竣工年ありでは LED <span data-num="stock/2030/all/Lighting/rows/@LED/new_tfa"></span>（従来 <span data-num="stock/2030/all/Lighting/rows/@LED/old_tfa"></span>）、NoIns1 <span data-num="stock/2030/all/Insulation/rows/@NoIns1/new_tfa"></span>（従来 <span data-num="stock/2030/all/Insulation/rows/@NoIns1/old_tfa"></span>）、GHP <span data-num="stock/2030/all/PlantClass/rows/@GHP/new_tfa"></span>（従来 <span data-num="stock/2030/all/PlantClass/rows/@GHP/old_tfa"></span>）。従来の2030年は、全国の2030年ストック（2023〜2030年の新築を含む）の割合で選ぶ。竣工年ありは、2022年に建っている建物が8年古くなった状態として、更新の時期だけで選び直す。新築が入らない分、LED と断熱の割合が下がる。</li>
+    <li><b>2050年</b>：候補表の照明・断熱・熱源効率がほぼ最高水準（LED、InsL、Level4）なので、手法による差は熱源の内訳だけ。</li>
+  </ul>
+</section>
+
+<section id="s-change">
+  <h2>建物ごとに割当が変わった棟数（2022年）</h2>
+  <div class="tablewrap"><table id="change-table"></table></div>
+  <p class="note">従来手法の過去の出力と比べて、出力のコードが変わった棟数。熱源コードは、中央熱源の中での ABCH→COM なども数える。再抽選の値は <code>竣工年解析/竣工年ストックモデル統合/MD/2026-11-20_竣工年を考慮した設備割当の比較.md</code>（地図の作成結果）から引用。</p>
+  <p>どの項目も、竣工年ありで変わった棟数は、従来手法を同じ入力で再抽選しただけで変わる棟数と同じ程度だった。どちらの手法も確率で1行を選ぶので、1回ずつの抽選の比較では、建物ごとの変化の大半は抽選のばらつきと区別できない。竣工年の効果が見えるのは、竣工期別の割合（前の節）の水準である。建物ごとの変化を地図で見る資料は <a href="../../../../竣工年解析/竣工年ストックモデル統合/建物別の設備割当_修正前後の比較地図.html">建物別の設備割当_修正前後の比較地図.html</a>。</p>
+</section>
+
+<section id="s-kyobashi">
+  <h2>京橋二丁目（<span data-num="kyobashi/2022/n" data-fmt="int"></span>棟）</h2>
+  <p class="note">中央区全体の出力から京橋二丁目の建物を取り出したもの（延床面積 <span data-num="kyobashi/2022/tfa_m2" data-fmt="man"></span>）。<code>02_SelectedBuildingModels/261010_京橋二丁目_yolo_竣工年/</code> と同じ建物・同じ割当で、geplus_2026_OBO の建物別モデルの入力に使っている。値は棟数。</p>
+  <h3>項目別の棟数</h3>
+  <div class="tablewrap"><table id="ky-table"></table></div>
+  <h3>竣工期別の棟数（2022年）</h3>
+  <div class="tablewrap"><table id="ky-period"></table></div>
+  <p class="note">各セルは「従来／再抽選／竣工年あり」の棟数。再抽選は <code>竣工年解析/竣工年ストックモデル統合/GROWI_竣工年を考慮した設備割当の比較.md</code>（2022年）と <code>03_G_Regional_BuildingList/MD/2026-11-14_竣工年にもとづく設備サンプリング.md</code>（2030年）から引用。122棟では、従来手法を再抽選しただけでも項目によって0〜11棟動く（LED は64→75棟）ので、棟数の差だけで手法の良し悪しは判断できない。</p>
+</section>
+
+<section id="s-caveat">
+  <h2>注意点と未確認の点</h2>
+  <ul>
+    <li><b>竣工年は推定値。</b>2010年以降の判定は建物外周線の比較（2012→2016→2021→2023年。IoU 0.85〜1.1 の外を建て替え候補とする）による。それ以外の建物の竣工年と、2010年以降の建物の中での竣工年は、用途別・竣工年別の残存床面積に比例した抽選（棟数ではなく床面積の比）。ホテルは竣工年別ストックがないので物販の構成を使った。</li>
+    <li><b>更新周期は固定の仮定。</b>大規模改修は竣工25年後に1回、熱源は15年、照明は用途別の周期。実際の改修・更新の履歴は使っていない。</li>
+    <li><b>対応づけの推定。</b>熱源コードとロジスティック回帰の区分の対応（EHP＝Ele-VRF＋Mix-VRF の半分 など）と、NaturalVentilation を外気冷房とみなす扱いは推定。</li>
+    <li><b>古い実効年の全熱交換器。</b>改修実効年が1989年以前の建物では全熱交換器が出にくい（2022年、<span data-num="period/2022/all/ep/items/hex/new_cnt/0"></span>）。事務所の省エネ手法の学習データで1989年以前がすべて「どれもなし」のため。</li>
+    <li><b>2010年以降の建物の断熱。</b>2010年以降に竣工した建物でも約半数が NoIns1（2022年、<span data-num="period/2022/all/cp/items/noins1/new_cnt/3"></span>）。全国ストック表から逆算した確率で、小規模事務所（CL1〜4）の2010年代の NoIns1 が0.3〜0.6と高いため。NoIns1 などの区分の定義（EAB2024 表C5）を確かめる必要がある。</li>
+    <li><b>回帰の入力。</b>人口密度 16,570人/km² は令和2年国勢調査からの計算値で、確認が必要。暖房度日は東京の値。給湯（DHW）は竣工年を使わず、従来どおり。</li>
+    <li><b>抽選は1回ずつ。</b>従来手法の再抽選も1回分で、確率分布や信頼区間の推定には使っていない。複数の乱数の種で両方の手法を抽選し、竣工期別の割合や建物ごとの採用確率の分布で比べるのが次の作業。</li>
+    <li><b>実物との照合は未実施。</b>台帳・現地調査による設備・断熱の実態や、実測のエネルギー消費との比較はしていない。ここで確かめたのは、割当が竣工期や想定した更新時期に応じて変わることで、推計の精度が上がるかどうかは未検証。</li>
+  </ul>
+</section>
+
+<section id="s-files">
+  <h2>ファイルと再現の手順</h2>
+  <ul>
+    <li>竣工年ありの割当：<code>03_G_Regional_BuildingList</code> で <code>~/anaconda3/envs/r_env/bin/Rscript 03_SelectBuildingModels.R</code>（<code>area_config.R</code> の <code>use_construction_year &lt;- TRUE</code>、<code>random_seed &lt;- 20261114</code>）。京橋二丁目の抽出は <code>06_ExtractSubArea.R</code>。</li>
+    <li>このHTMLの集計：<code>python3 tools/09_compare_summary.py</code>（→ <code>tools/09_compare_summary.json</code>。グループ別の集計値だけで、3棟未満のグループは棟数だけ）。重みの計算例：<code>python3 tools/09_weight_example.py</code>（→ <code>tools/09_weight_example.json</code>）。HTMLの生成：<code>python3 tools/09_make_compare_html.py</code>（テンプレートは <code>tools/09_compare_template.html</code>）。</li>
+    <li>作業記録：<code>03_G_Regional_BuildingList/MD/2026-11-14_竣工年にもとづく設備サンプリング.md</code>（実装と実行）、<code>MD/2026-11-20_従来手法との比較HTML.md</code>（この資料）。</li>
+    <li>関連資料：<a href="../../../../竣工年解析/竣工年ストックモデル統合/竣工年ストックモデル統合_解説.html">竣工年ストックモデル統合_解説.html</a>、<a href="../../../../竣工年解析/竣工年ストックモデル統合/竣工年を考慮した設備割当の比較.html">竣工年を考慮した設備割当の比較.html</a>（2022年の京橋二丁目と中央区全体の比較、EnergyPlus への反映経路）、<a href="../../../../竣工年解析/竣工年ストックモデル統合/建物別の設備割当_修正前後の比較地図.html">建物別の設備割当_修正前後の比較地図.html</a>。Growi：<a href="https://uelab.growi.cloud/6b00829ddef5acd85a379b5a">11月20日_竣工年にもとづく割当と従来手法の比較</a>（このHTMLの内容を移したもの）。</li>
+  </ul>
+</section>
+</main>
+
+<div class="tip" id="tip" role="status" aria-live="polite"></div>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+(function () {
+'use strict';
+const D = JSON.parse(document.getElementById('data').textContent);
+const PER = D.meta.periods;
+const PJ = D.meta.period_ja;
+const SVGNS = 'http://www.w3.org/2000/svg';
+const nf1 = new Intl.NumberFormat('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const nf0 = new Intl.NumberFormat('ja-JP');
+const nf2 = new Intl.NumberFormat('ja-JP', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nf3 = new Intl.NumberFormat('ja-JP', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+
+function h(tag, attrs, kids) {
+  const e = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v);
+  }
+  (kids || []).forEach(c => e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
+  return e;
+}
+function s(tag, attrs, text) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+}
+function get(path) {
+  let o = D;
+  for (const seg of path.trim().split('/')) {
+    if (o == null) return undefined;
+    if (seg.startsWith('@')) { const c = seg.slice(1); o = Array.isArray(o) ? o.find(r => r.code === c || r.label === c) : undefined; }
+    else o = o[seg];
+  }
+  return o;
+}
+const pct = v => (v == null || Number.isNaN(v)) ? '—' : nf1.format(v) + '%';
+const pt = v => {
+  if (v == null || Number.isNaN(v)) return '—';
+  const r = Math.round(v * 10) / 10;
+  return (r > 0 ? '+' : r < 0 ? '−' : '±') + nf1.format(Math.abs(r)) + 'pt';
+};
+const int = v => v == null ? '—' : nf0.format(Math.round(v));
+
+// ---- 本文中の数値 ----
+document.querySelectorAll('[data-num]').forEach(e => {
+  const expr = e.dataset.num, f = e.dataset.fmt || 'pct';
+  let v;
+  const op = expr.includes(' - ') ? ' - ' : expr.includes(' / ') ? ' / ' : null;
+  if (op) { const [a, b] = expr.split(op).map(get); v = (a == null || b == null) ? null : op === ' - ' ? a - b : a / b; }
+  else v = get(expr);
+  if (f === 'range') {
+    const arr = Array.isArray(v) ? v.filter(x => x != null) : [];
+    if (!arr.length) { e.textContent = '—'; e.classList.add('num-missing'); return; }
+    e.textContent = nf1.format(Math.min(...arr)) + '〜' + nf1.format(Math.max(...arr)) + '%';
+    return;
+  }
+  if (v == null || typeof v !== 'number' || Number.isNaN(v)) { e.textContent = '—'; e.classList.add('num-missing'); return; }
+  e.textContent = f === 'int' ? int(v) : f === 'pt' ? pt(v) : f === 'ptabs' ? nf1.format(Math.abs(v)) + 'pt'
+    : f === 'x2' ? nf2.format(v) : f === 'man' ? nf1.format(v / 1e4) + '万m²' : pct(v);
+});
+
+// ---- ツールチップ ----
+const tip = document.getElementById('tip');
+function showTip(anchor, evt, title, rows, foot) {
+  tip.replaceChildren();
+  tip.appendChild(h('div', { class: 'tip-t', text: title }));
+  rows.forEach(r => {
+    const row = h('div', { class: 'tip-r' });
+    if (r.k) row.appendChild(h('i', { class: 'key key-' + r.k }));
+    row.appendChild(h('b', { text: r.v }));
+    row.appendChild(h('span', { class: 'nm', text: r.name }));
+    tip.appendChild(row);
+  });
+  if (foot) tip.appendChild(h('div', { class: 'tip-f', text: foot }));
+  tip.style.display = 'block';
+  let x, y;
+  if (evt && evt.clientX != null && evt.type.startsWith('pointer')) { x = evt.clientX + 14; y = evt.clientY + 14; }
+  else { const b = anchor.getBoundingClientRect(); x = b.left + b.width / 2; y = b.top; }
+  const tw = tip.offsetWidth || 220, th = tip.offsetHeight || 80;
+  if (x + tw > window.innerWidth - 8) x = Math.max(8, x - tw - 28);
+  if (y + th > window.innerHeight - 8) y = Math.max(8, y - th - 28);
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+function hideTip() { tip.style.display = 'none'; }
+function bindHover(g, hit, fn) {
+  const on = ev => { g.classList.add('on'); fn(ev); };
+  const off = () => { g.classList.remove('on'); hideTip(); };
+  hit.addEventListener('pointerenter', on); hit.addEventListener('pointermove', on);
+  hit.addEventListener('pointerleave', off); hit.addEventListener('focus', on); hit.addEventListener('blur', off);
+}
+
+// ---- 目盛り ----
+function nice(maxv, cap) {        // cap: 割合の図は100で止める。棟数の図は止めない
+  if (!(maxv > 0)) return { max: 10, step: 2 };
+  for (const st of [0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000]) {
+    if (maxv / st <= 5) {
+      const mx = Math.ceil(maxv / st) * st;
+      return { max: cap ? Math.min(cap, mx) : mx, step: st };
+    }
+  }
+  return { max: cap || 1000, step: (cap || 1000) / 5 };
+}
+function barPath(x, base, w, hgt, r) {
+  if (hgt <= 0) return '';
+  r = Math.min(r, hgt, w / 2);
+  const y = base - hgt;
+  return `M${x},${base}L${x},${y + r}Q${x},${y} ${x + r},${y}L${x + w - r},${y}Q${x + w},${y} ${x + w},${y + r}L${x + w},${base}Z`;
+}
+
+// ---- 2本ずつの縦棒（竣工期 × 手法） ----
+function pairChart(opt) {
+  const W = 340, H = 214, ml = 40, mr = 6, mt = 10, mb = 42;
+  const pw = W - ml - mr, ph = H - mt - mb, base = mt + ph;
+  const vals = opt.old.concat(opt.new).filter(v => v != null);
+  const sc = nice(Math.max(0, ...vals) * 1.04, 100);
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': opt.aria });
+  for (let t = 0; t <= sc.max + 1e-9; t += sc.step) {
+    const y = base - t / sc.max * ph;
+    if (t > 0) svg.appendChild(s('line', { x1: ml, x2: W - mr, y1: y, y2: y, class: 'grid' }));
+    svg.appendChild(s('text', { x: ml - 5, y: y + 3.5, 'text-anchor': 'end', class: 'tick' }, (Number.isInteger(t) ? t : t.toFixed(1)) + '%'));
+  }
+  const gw = pw / opt.labels.length, bw = 22, gap = 2;
+  opt.labels.forEach((lab, i) => {
+    const g = s('g', {});
+    const cx = ml + gw * i + gw / 2;
+    [['old', cx - gap / 2 - bw], ['new', cx + gap / 2]].forEach(([k, x]) => {
+      const v = opt[k][i];
+      if (v == null) return;
+      const d = barPath(x, base, bw, v / sc.max * ph, 4);
+      if (d) g.appendChild(s('path', { d, class: 'bar bar-' + k }));
+    });
+    g.appendChild(s('text', { x: cx, y: base + 15, 'text-anchor': 'middle' }, lab));
+    g.appendChild(s('text', { x: cx, y: base + 29, 'text-anchor': 'middle', class: 'nlab' }, opt.ns[i] < D.meta.min_n ? `${opt.ns[i]}棟` : `${int(opt.ns[i])}棟`));
+    const hit = s('rect', { x: ml + gw * i, y: mt, width: gw, height: ph + mb, class: 'hit', tabindex: '0',
+      'aria-label': `${lab}：従来 ${pct(opt.old[i])}、竣工年あり ${pct(opt.new[i])}` });
+    g.appendChild(hit);
+    bindHover(g, hit, ev => showTip(hit, ev, `${opt.title}・${lab}`,
+      [{ k: 'old', v: pct(opt.old[i]), name: '従来手法' }, { k: 'new', v: pct(opt.new[i]), name: '竣工年あり' }],
+      opt.ns[i] < D.meta.min_n ? `${opt.ns[i]}棟（3棟未満のため割合は出さない）` : `${int(opt.ns[i])}棟の${opt.basisLabel}`));
+    svg.appendChild(g);
+  });
+  svg.appendChild(s('line', { x1: ml, x2: W - mr, y1: base, y2: base, class: 'axis' }));
+  return svg;
+}
+
+// ---- 竣工年のヒストグラム ----
+function histChart() {
+  const hd = D.cy.hist, years = hd.years, cnt = years.map((_, i) => hd.flag2010[i] + hd.stock[i]);
+  const y0 = 1951, y1 = 2022, ny = y1 - y0 + 1;
+  const W = 1000, H = 250, ml = 44, mr = 8, mt = 30, mb = 30;
+  const pw = W - ml - mr, ph = H - mt - mb, base = mt + ph;
+  const sc = nice(Math.max(...cnt) * 1.04);
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': '竣工年ごとの棟数' });
+  for (let t = 0; t <= sc.max + 1e-9; t += sc.step) {
+    const y = base - t / sc.max * ph;
+    if (t > 0) svg.appendChild(s('line', { x1: ml, x2: W - mr, y1: y, y2: y, class: 'grid' }));
+    svg.appendChild(s('text', { x: ml - 6, y: y + 3.5, 'text-anchor': 'end', class: 'tick' }, int(t)));
+  }
+  const cw = pw / ny, bw = Math.max(2, cw - 2);
+  const xOf = yr => ml + (yr - y0) * cw;
+  for (let yr = 1960; yr <= 2020; yr += 10) svg.appendChild(s('text', { x: xOf(yr) + cw / 2, y: base + 16, 'text-anchor': 'middle', class: 'tick' }, yr + '年'));
+  years.forEach((yr, i) => {
+    const g = s('g', {});
+    const d = barPath(xOf(yr) + (cw - bw) / 2, base, bw, cnt[i] / sc.max * ph, 3);
+    if (d) g.appendChild(s('path', { d, class: 'bar bar-new' }));
+    const hit = s('rect', { x: xOf(yr), y: mt, width: cw, height: ph, class: 'hit', tabindex: '-1' });
+    g.appendChild(hit);
+    bindHover(g, hit, ev => showTip(hit, ev, `${yr}年竣工`, [{ k: 'new', v: `${int(cnt[i])}棟`, name: '' }],
+      yr >= 2010 ? '外周線の比較で2010年以降と判定した建物' : '竣工年別ストックからの抽選'));
+    svg.appendChild(g);
+  });
+  const xd = xOf(2010) - 1;
+  svg.appendChild(s('line', { x1: xd, x2: xd, y1: mt - 22, y2: base, class: 'divider' }));
+  svg.appendChild(s('text', { x: xd - 8, y: mt - 10, 'text-anchor': 'end' }, `← 竣工年別ストックから抽選（${int(D.cy.source_counts.stock)}棟）`));
+  svg.appendChild(s('text', { x: xd + 8, y: mt - 10, 'text-anchor': 'start' }, `2010年以降と判定（${int(D.cy.source_counts.flag2010)}棟） →`));
+  svg.appendChild(s('line', { x1: ml, x2: W - mr, y1: base, y2: base, class: 'axis' }));
+  return svg;
+}
+document.getElementById('hist').appendChild(histChart());
+
+// ---- 重みの計算例：照明の年ごとの LED の確率 ----
+const WX = D.wex;
+function lightChart() {
+  const c = WX.curve, ys = c.years, y0 = ys[0], y1 = ys[ys.length - 1];
+  const W = 1000, H = 320, ml = 44, mr = 24, mt = 14, mb = 30;
+  const pw = W - ml - mr, ph = H - mt - mb, base = mt + ph;
+  const xOf = y => ml + (y - y0) / (y1 - y0) * pw, yOf = v => base - v / 100 * ph;
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img',
+    'aria-label': `事務所の照明の年ごとの LED の確率 P。2009年までは数%、2010〜2015年に急に上がり、2017年以降は95%を超える。ストック平均 p̄ は${pct(WX.pbar_led)}` });
+  for (let t = 0; t <= 100; t += 20) {
+    const y = yOf(t);
+    if (t > 0) svg.appendChild(s('line', { x1: ml, x2: W - mr, y1: y, y2: y, class: 'grid' }));
+    svg.appendChild(s('text', { x: ml - 6, y: y + 3.5, 'text-anchor': 'end', class: 'tick' }, t + '%'));
+  }
+  for (let yr = y0; yr <= y1; yr += 5) svg.appendChild(s('text', { x: xOf(yr), y: base + 17, 'text-anchor': 'middle', class: 'tick' }, yr + '年'));
+  svg.appendChild(s('line', { x1: ml, x2: W - mr, y1: base, y2: base, class: 'axis' }));
+  const yb = yOf(WX.pbar_led);
+  svg.appendChild(s('line', { x1: ml, x2: W - mr, y1: yb, y2: yb, class: 'refline' }));
+  svg.appendChild(s('text', { x: ml + 8, y: yb - 7, 'text-anchor': 'start' }, `ストック平均 p̄ ＝ ${pct(WX.pbar_led)}（曲線がこの線より上の年は r（LED の行）> 1、下の年は < 1）`));
+  svg.appendChild(s('path', { d: ys.map((y, i) => `${i ? 'L' : 'M'}${xOf(y).toFixed(1)},${yOf(c.p_led[i]).toFixed(1)}`).join(''), class: 'line-new' }));
+  // 4つの例（位置は照明の年ごと。ない年は右下に置く）
+  const POS = { 2005: [0, -42, 'middle'], 2012: [12, 8, 'start'], 2015: [-12, -26, 'end'], 2020: [10, 26, 'start'] };
+  WX.examples.forEach(ex => {
+    const x = xOf(ex.e), y = yOf(ex.p_led), [dx, dy, anc] = POS[ex.e] || [10, 16, 'start'];
+    svg.appendChild(s('circle', { cx: x, cy: y, r: 5, class: 'exdot' }));
+    svg.appendChild(s('text', { x: x + dx, y: y + dy, 'text-anchor': anc, class: 'exlab' },
+      ex.renewed ? `${ex.cy}年竣工 → ${ex.e}年に更新` : `${ex.cy}年竣工（竣工時の照明のまま）`));
+    svg.appendChild(s('text', { x: x + dx, y: y + dy + 15, 'text-anchor': anc, class: 'exsub' },
+      `P ${pct(ex.p_led)}、r（LED の行）${nf2.format(ex.r_led)}`));
+  });
+  // ホバー（照明の年ごと）
+  const cw = pw / (y1 - y0);
+  ys.forEach((yr, i) => {
+    const g = s('g', {}), x = xOf(yr);
+    g.appendChild(s('line', { x1: x, x2: x, y1: mt, y2: base, class: 'xh xh-line' }));
+    g.appendChild(s('circle', { cx: x, cy: yOf(c.p_led[i]), r: 4.5, class: 'xh xh-dot' }));
+    const hit = s('rect', { x: x - cw / 2, y: mt, width: cw, height: ph, class: 'hit', tabindex: '-1' });
+    g.appendChild(hit);
+    bindHover(g, hit, ev => showTip(hit, ev, `照明の年 ${yr}年（事務所）`, [
+      { k: 'new', v: pct(c.p_led[i]), name: 'LED の確率 P' },
+      { v: nf2.format(c.r_led[i]), name: 'r（LED の行）' },
+      { v: nf2.format(c.r_conv[i]), name: 'r（従来照明の行）' }], `p̄：LED ${pct(WX.pbar_led)}、従来照明 ${pct(WX.pbar_conv)}`));
+    svg.appendChild(g);
+  });
+  return svg;
+}
+document.getElementById('wex-chart').appendChild(lightChart());
+(function () {
+  const c = WX.curve;
+  const t = document.getElementById('wex-curve');
+  t.appendChild(h('thead', {}, [h('tr', {}, ['照明の年', 'P（LED）', 'r（LED の行）', 'r（従来照明の行）'].map((x, i) => h('th', { class: i ? 'n' : '', text: x })))]));
+  const tb = h('tbody');
+  c.years.forEach((yr, i) => tb.appendChild(h('tr', {}, [h('td', { text: yr + '年' }), h('td', { class: 'n', text: pct(c.p_led[i]) }),
+    h('td', { class: 'n', text: nf2.format(c.r_led[i]) }), h('td', { class: 'n', text: nf2.format(c.r_conv[i]) })])));
+  t.appendChild(tb);
+  t.appendChild(h('caption', { class: 'note', style: 'caption-side: bottom; text-align: left; padding-top: 6px;',
+    text: `事務所、2022年。r ＝（P＋${WX.eps}）÷（p̄＋${WX.eps}）。${WX.ymax}年より後の照明の年は${WX.ymax}年の値を使う。` }));
+
+  const t2 = document.getElementById('wex-table');
+  const head = ['建物の例', '照明の年', 'P（LED）', 'r（LED の行）', 'r（従来照明の行）', 'LED の行の重み q×r', '従来照明の行の重み (1−q)×r', '選んだ行が LED になる確率'];
+  t2.appendChild(h('thead', {}, [h('tr', {}, head.map((x, i) => h('th', { class: i > 1 ? 'n' : '', text: x })))]));
+  const tb2 = h('tbody');
+  tb2.appendChild(h('tr', { class: 'grp' }, [h('td', { text: '従来手法（竣工年を使わない）' }), h('td', { text: '—' }), h('td', { class: 'n', text: '—' }),
+    h('td', { class: 'n', text: '1' }), h('td', { class: 'n', text: '1' }),
+    h('td', { class: 'n', text: nf3.format(WX.q / 100) }), h('td', { class: 'n', text: nf3.format(1 - WX.q / 100) }), h('td', { class: 'n', text: pct(WX.q) })]));
+  WX.examples.forEach(ex => tb2.appendChild(h('tr', {}, [
+    h('td', { text: `${ex.cy}年竣工` }), h('td', { text: ex.renewed ? `${ex.e}年（竣工${ex.e - ex.cy}年後に更新）` : `${ex.e}年（竣工時のまま）` }),
+    h('td', { class: 'n', text: pct(ex.p_led) }), h('td', { class: 'n', text: nf2.format(ex.r_led) }), h('td', { class: 'n', text: nf2.format(ex.r_conv) }),
+    h('td', { class: 'n', text: nf3.format(ex.w_led) }), h('td', { class: 'n', text: nf3.format(ex.w_conv) }), h('td', { class: 'n', text: pct(ex.after) })])));
+  t2.appendChild(tb2);
+  t2.appendChild(h('caption', { class: 'note', style: 'caption-side: bottom; text-align: left; padding-top: 6px;',
+    text: `事務所、2022年。q ＝ ${pct(WX.q)}（候補行の TFA のうち LED の行の割合）。p̄ は LED ${pct(WX.pbar_led)}、従来照明 ${pct(WX.pbar_conv)}。LED の確率 ＝ LED の行の重み ÷（LED の行の重み＋従来照明の行の重み）。` }));
+
+  const t3 = document.getElementById('wex-check');
+  const head3 = ['照明の年', '棟数', '式から計算した LED の確率（平均）', '竣工年あり：実際の LED の割合', '従来手法：実際の LED の割合'];
+  t3.appendChild(h('thead', {}, [h('tr', {}, head3.map((x, i) => h('th', { class: i ? 'n' : '', text: x })))]));
+  const tb3 = h('tbody');
+  let sn = 0, se = 0;
+  WX.check.forEach(r => {
+    const ok = r.n >= D.meta.min_n;
+    if (ok) { sn += r.n; se += r.n * r.expect; }
+    tb3.appendChild(h('tr', {}, [h('td', { text: r.label }), h('td', { class: 'n', text: int(r.n) }),
+      h('td', { class: 'n', text: ok ? pct(r.expect) : '—' }), h('td', { class: 'n', text: ok ? pct(r.new) : '—' }), h('td', { class: 'n', text: ok ? pct(r.old) : '—' })]));
+  });
+  const T = WX.check_total;
+  tb3.appendChild(h('tr', { class: 'grp' }, [h('td', { text: '全体' }), h('td', { class: 'n', text: int(T.n) }),
+    h('td', { class: 'n', text: sn === T.n ? pct(se / sn) : '—' }), h('td', { class: 'n', text: pct(T.new) }), h('td', { class: 'n', text: pct(T.old) })]));
+  t3.appendChild(tb3);
+})();
+
+// ---- P（照明の年）の求め方 ----
+const PF = WX.pfit;
+function pfitChart() {
+  const y0 = 2000, y1 = WX.ymax;
+  const W = 1000, H = 300, ml = 44, mr = 24, mt = 14, mb = 30;
+  const pw = W - ml - mr, ph = H - mt - mb, base = mt + ph;
+  const xOf = y => ml + (y - y0) / (y1 - y0) * pw, yOf = v => base - v / 100 * ph;
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img',
+    'aria-label': `事務所の照明。P（その年に照明を入れた床面積のうち LED の割合）は2010〜2015年に急に上がる。S（全国ストック全体の LED の割合）は2010年代半ばから毎年4〜5pt ずつ上がり、2022年に${pct(PF.obs_2022)}` });
+  for (let v = 0; v <= 100; v += 20) {
+    const y = yOf(v);
+    if (v > 0) svg.appendChild(s('line', { x1: ml, x2: W - mr, y1: y, y2: y, class: 'grid' }));
+    svg.appendChild(s('text', { x: ml - 6, y: y + 3.5, 'text-anchor': 'end', class: 'tick' }, v + '%'));
+  }
+  for (let yr = y0; yr <= y1; yr += 5) svg.appendChild(s('text', { x: xOf(yr), y: base + 17, 'text-anchor': 'middle', class: 'tick' }, yr + '年'));
+  svg.appendChild(s('line', { x1: ml, x2: W - mr, y1: base, y2: base, class: 'axis' }));
+  const c = WX.curve, ci = c.years.map((y, i) => i).filter(i => c.years[i] >= y0);
+  const oi = PF.obs_years.map((y, i) => i).filter(i => PF.obs_years[i] >= y0);
+  const path = (xs, ys) => xs.map((x, k) => `${k ? 'L' : 'M'}${xOf(x).toFixed(1)},${yOf(ys[k]).toFixed(1)}`).join('');
+  svg.appendChild(s('path', { d: path(oi.map(i => PF.obs_years[i]), oi.map(i => PF.obs[i])), class: 'line-old' }));
+  svg.appendChild(s('path', { d: path(oi.map(i => PF.obs_years[i]), oi.map(i => PF.fit[i])), class: 'fitline' }));
+  svg.appendChild(s('path', { d: path(ci.map(i => c.years[i]), ci.map(i => c.p_led[i])), class: 'line-new' }));
+  oi.forEach(i => svg.appendChild(s('circle', { cx: xOf(PF.obs_years[i]), cy: yOf(PF.obs[i]), r: 4, class: 'obsdot' })));
+  svg.appendChild(s('text', { x: xOf(2013) - 10, y: yOf(60) + 4, 'text-anchor': 'end', class: 'dlab' }, 'P：その年に照明を入れた床面積の LED の割合'));
+  svg.appendChild(s('text', { x: xOf(2020) + 10, y: yOf(40) + 22, 'text-anchor': 'start', class: 'dlab' }, 'S：ストック全体の LED の割合'));
+  const cw = pw / (y1 - y0);
+  for (let yr = y0; yr <= y1; yr++) {
+    const g = s('g', {}), x = xOf(yr), i = c.years.indexOf(yr), k = PF.obs_years.indexOf(yr);
+    g.appendChild(s('line', { x1: x, x2: x, y1: mt, y2: base, class: 'xh xh-line' }));
+    g.appendChild(s('circle', { cx: x, cy: yOf(c.p_led[i]), r: 4.5, class: 'xh xh-dot' }));
+    const hit = s('rect', { x: x - cw / 2, y: mt, width: cw, height: ph, class: 'hit', tabindex: '-1' });
+    g.appendChild(hit);
+    const rows = [{ k: 'new', v: pct(c.p_led[i]), name: 'P（逆算）' }];
+    if (k >= 0) { rows.push({ k: 'old', v: pct(PF.obs[k]), name: 'S（全国ストック表）' }); rows.push({ v: pct(PF.fit[k]), name: 'P から再現した S' }); }
+    bindHover(g, hit, ev => showTip(hit, ev, `${yr}年（事務所、全国）`, rows, k >= 0 ? null : 'この年の全国ストック表はない'));
+    svg.appendChild(g);
+  }
+  return svg;
+}
+document.getElementById('pfit-chart').appendChild(pfitChart());
+(function () {
+  const t = document.getElementById('pfit-mix');
+  t.appendChild(h('thead', {}, [h('tr', {}, ['照明の年', '床面積の割合', 'P の平均', '床面積の割合 × P'].map((x, i) => h('th', { class: i ? 'n' : '', text: x })))]));
+  const tb = h('tbody');
+  PF.mix_bins.forEach(r => tb.appendChild(h('tr', {}, [h('td', { text: r.label }), h('td', { class: 'n', text: pct(r.share) }),
+    h('td', { class: 'n', text: pct(r.p_mean) }), h('td', { class: 'n', text: pct(r.contrib) })])));
+  tb.appendChild(h('tr', { class: 'grp' }, [h('td', { text: '合計' }), h('td', { class: 'n', text: pct(PF.mix_bins.reduce((a, r) => a + r.share, 0)) }),
+    h('td', { class: 'n', text: '' }), h('td', { class: 'n', text: `${pct(PF.mix_sum)}（全国ストック表 ${pct(PF.obs_2022)}）` })]));
+  t.appendChild(tb);
+  t.appendChild(h('caption', { class: 'note', style: 'caption-side: bottom; text-align: left; padding-top: 6px;',
+    text: '2022年の全国の事務所ストック。照明の年は、竣工年＋20年×2022年までの更新回数なので、2003〜2022年に入る。「床面積の割合 × P」の合計が、P から再現した S(2022)。' }));
+
+  const t2 = document.getElementById('pfit-yearly');
+  t2.appendChild(h('thead', {}, [h('tr', {}, ['年', 'S（全国ストック表）', '前年からの増え', 'その年に照明を入れた床面積の割合', '目安：増え ÷ 割合', '逆算した P'].map((x, i) => h('th', { class: i ? 'n' : '', text: x })))]));
+  const tb2 = h('tbody');
+  PF.yearly.forEach(r => tb2.appendChild(h('tr', {}, [h('td', { text: r.year + '年' }), h('td', { class: 'n', text: pct(r.S) }), h('td', { class: 'n', text: pt(r.dS) }),
+    h('td', { class: 'n', text: pct(r.m) }), h('td', { class: 'n', text: pct(r.ratio) }), h('td', { class: 'n', text: pct(r.P) })])));
+  t2.appendChild(tb2);
+  t2.appendChild(h('caption', { class: 'note', style: 'caption-side: bottom; text-align: left; padding-top: 6px;',
+    text: '全国の事務所。目安は、取り壊しやストック全体の増減を無視した粗い計算で、逆算した P とは一致しない（逆算はすべての年を同時に合わせ、滑らかさの条件も入る）。' }));
+})();
+
+// ---- 竣工期 × 用途の表 ----
+(function () {
+  const t = document.getElementById('cy-table');
+  const hr = h('tr', {}, [h('th', { text: '用途' }), h('th', { class: 'n', text: '棟数' })].concat(PER.map(p => h('th', { class: 'n', text: PJ[p] }))));
+  t.appendChild(h('thead', {}, [hr]));
+  const tb = h('tbody');
+  const tot = D.cy.total;
+  tb.appendChild(h('tr', { class: 'grp' }, [h('td', { text: '全用途' }), h('td', { class: 'n', text: int(D.check.n) })].concat(PER.map(p => h('td', { class: 'n', text: `${int(tot[p].n)}（${nf1.format(tot[p].tfa_m2 / 1e4)}万m²）` })))));
+  D.cy.by_usage.forEach(r => tb.appendChild(h('tr', {}, [h('td', { text: r.usage }), h('td', { class: 'n', text: int(r.n) })].concat(PER.map(p => h('td', { class: 'n', text: int(r.periods[p].n) }))))));
+  t.appendChild(tb);
+})();
+
+// ---- 切り替えの共通処理 ----
+function controls(id, state, render) {
+  document.querySelectorAll(`#${id} .seg`).forEach(seg => {
+    seg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      state[seg.dataset.key] = b.dataset.v;
+      seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      render();
+    }));
+  });
+  render();
+}
+
+// ---- 竣工期別の小さな図 ----
+const PANEL_ITEMS = ['led', 'noins1', 'cop3', 'central', 'ghp', 'hex', 'nv', 'co2'];
+const TABLE_ITEMS = ['led', 'noins1', 'cop3', 'central', 'ghp', 'hvac_c', 'hex', 'vwv', 'nv', 'co2'];
+const SCOPE_JA = { all: '全用途', office: '事務所', noyolo: 'YOLO判定なし' };
+const GROUP_JA = { cp: '竣工期', ep: '改修実効年の年代' };
+const pstate = { year: '2022', scope: 'all', group: 'cp', basis: 'cnt' };
+function renderPeriod() {
+  const r = D.period[pstate.year][pstate.scope][pstate.group];
+  const b = pstate.basis, basisLabel = b === 'cnt' ? '棟数比' : '延床面積比';
+  const labels = PER.map(p => PJ[p]);
+  const grid = document.getElementById('period-grid');
+  grid.replaceChildren();
+  PANEL_ITEMS.forEach(ik => {
+    const it = r.items[ik], meta = D.items[ik];
+    const panel = h('div', { class: 'panel' });
+    panel.appendChild(h('h4', { text: meta.label }));
+    panel.appendChild(h('p', { class: 'sub', text: `全体：従来 ${pct(it.all['old_' + b])} → 竣工年あり ${pct(it.all['new_' + b])}` }));
+    panel.appendChild(pairChart({ title: meta.label, labels, ns: r.n, old: it['old_' + b], new: it['new_' + b], basisLabel,
+      aria: `${meta.label}の${basisLabel}（${pstate.year}年、${SCOPE_JA[pstate.scope]}、${GROUP_JA[pstate.group]}別）` }));
+    grid.appendChild(panel);
+  });
+  // 表
+  const t = document.getElementById('period-table');
+  t.replaceChildren();
+  const r1 = h('tr', {}, [h('th', { rowspan: '2', text: `項目（${basisLabel}）` })].concat(PER.map(p => h('th', { colspan: '2', class: 'n sep', text: `${PJ[p]}（${int(r.n[PER.indexOf(p)])}棟）` }))).concat([h('th', { colspan: '2', class: 'n sep', text: '全体' })]));
+  const r2 = h('tr', {}, [].concat(...PER.concat(['all']).map(() => [h('th', { class: 'n sep', text: '従来' }), h('th', { class: 'n', text: '竣工年あり' })])));
+  t.appendChild(h('thead', {}, [r1, r2]));
+  const tb = h('tbody');
+  TABLE_ITEMS.forEach(ik => {
+    const it = r.items[ik];
+    const cells = [h('td', { text: D.items[ik].label, title: D.items[ik].desc })];
+    PER.forEach((p, i) => { cells.push(h('td', { class: 'n sep', text: pct(it['old_' + b][i]) })); cells.push(h('td', { class: 'n', text: pct(it['new_' + b][i]) })); });
+    cells.push(h('td', { class: 'n sep', text: pct(it.all['old_' + b]) })); cells.push(h('td', { class: 'n', text: pct(it.all['new_' + b]) }));
+    tb.appendChild(h('tr', {}, cells));
+  });
+  t.appendChild(tb);
+  t.appendChild(h('caption', { class: 'note', style: 'caption-side: bottom; text-align: left; padding-top: 6px;', text: `${pstate.year}年、${SCOPE_JA[pstate.scope]}、${GROUP_JA[pstate.group]}別。項目名にカーソルを合わせると定義が出る。空調「中央方式」は中央熱源と同じ建物。` }));
+}
+controls('period-controls', pstate, renderPeriod);
+
+// ---- 断熱 × 照明 ----
+const cstate = { year: '2022', scope: 'all' };
+function renderCombo() {
+  const r = D.combo[cstate.year][cstate.scope];
+  const t = document.getElementById('combo-table');
+  t.replaceChildren();
+  const combos = [['noins_old', 'NoIns1・従来照明'], ['noins_led', 'NoIns1・LED'], ['ins_old', '断熱あり・従来照明'], ['ins_led', '断熱あり・LED']];
+  const r1 = h('tr', {}, [h('th', { rowspan: '2', text: '竣工期' }), h('th', { rowspan: '2', class: 'n', text: '棟数' })].concat(combos.map(c => h('th', { colspan: '2', class: 'n sep', text: c[1] }))));
+  const r2 = h('tr', {}, [].concat(...combos.map(() => [h('th', { class: 'n sep', text: '従来' }), h('th', { class: 'n', text: '竣工年あり' })])));
+  t.appendChild(h('thead', {}, [r1, r2]));
+  const tb = h('tbody');
+  PER.forEach(p => {
+    const o = r.old.by_period[p], n = r.new.by_period[p];
+    const cells = [h('td', { text: PJ[p] }), h('td', { class: 'n', text: int(n ? n.n : null) })];
+    combos.forEach(([k]) => { cells.push(h('td', { class: 'n sep', text: pct(o ? o[k] : null) })); cells.push(h('td', { class: 'n', text: pct(n ? n[k] : null) })); });
+    tb.appendChild(h('tr', {}, cells));
+  });
+  const led = h('tr', { class: 'grp' }, [h('td', { colspan: '2', text: 'LED の割合（全竣工期）' }),
+    h('td', { colspan: '4', class: 'n sep', text: `NoIns1 の建物：従来 ${pct(r.old.led_given_noins1)}／竣工年あり ${pct(r.new.led_given_noins1)}` }),
+    h('td', { colspan: '4', class: 'n sep', text: `断熱ありの建物：従来 ${pct(r.old.led_given_ins)}／竣工年あり ${pct(r.new.led_given_ins)}` })]);
+  tb.appendChild(led);
+  t.appendChild(tb);
+  t.appendChild(h('caption', { class: 'note', style: 'caption-side: bottom; text-align: left; padding-top: 6px;', text: `${cstate.year}年、${SCOPE_JA[cstate.scope]}、棟数比。各竣工期の4つの組み合わせの合計は100%。断熱ありは Ins1 以上。` }));
+}
+controls('combo-controls', cstate, renderCombo);
+
+// ---- 区全体の構成比 ----
+const sstate = { year: '2022', scope: 'all', basis: 'tfa' };
+const STOCK_ORDER = ['Lighting', 'Insulation', 'HSCOP', 'PlantClass', 'PlantCode', 'HVACClass', 'HEX'];
+function renderStock() {
+  const r = D.stock[sstate.year][sstate.scope], b = sstate.basis;
+  const t = document.getElementById('stock-table');
+  t.replaceChildren();
+  const head = ['区分', '従来', '再抽選（参考）', '竣工年あり', '竣工年あり−従来', '再抽選−従来', '棟数 従来→竣工年あり'];
+  t.appendChild(h('thead', {}, [h('tr', {}, head.map((x, i) => h('th', { class: i ? 'n' : '', text: x })))]));
+  const tb = h('tbody');
+  STOCK_ORDER.forEach(col => {
+    const blk = r[col];
+    tb.appendChild(h('tr', { class: 'grp' }, [h('td', { colspan: String(head.length), text: blk.label })]));
+    blk.rows.forEach(row => {
+      const ov = row['old_' + b], nv = row['new_' + b];
+      const rv = b === 'tfa' ? row.redraw_tfa : null;
+      tb.appendChild(h('tr', {}, [
+        h('td', { text: row.label || row.code }),
+        h('td', { class: 'n', text: pct(ov) }), h('td', { class: 'n', text: pct(rv) }), h('td', { class: 'n', text: pct(nv) }),
+        h('td', { class: 'n', text: pt(nv - ov) }), h('td', { class: 'n', text: rv == null ? '—' : pt(rv - ov) }),
+        h('td', { class: 'n', text: `${int(row.old_n)} → ${int(row.new_n)}` })]));
+    });
+  });
+  t.appendChild(tb);
+  t.appendChild(h('caption', { class: 'note', style: 'caption-side: bottom; text-align: left; padding-top: 6px;',
+    text: `${sstate.year}年、${SCOPE_JA[sstate.scope]}、${b === 'tfa' ? '延床面積比' : '棟数比'}。中央熱源は熱源コードが EHP・GHP 以外（AHP系・ABCH・AB・TB・COM系）。` }));
+}
+controls('stock-controls', sstate, renderStock);
+
+// ---- 建物ごとに変わった棟数 ----
+(function () {
+  const t = document.getElementById('change-table');
+  const r1 = h('tr', {}, [h('th', { rowspan: '2', text: '項目' }), h('th', { colspan: '2', class: 'n sep', text: `中央区全体（${int(D.check.n)}棟）` }), h('th', { colspan: '2', class: 'n sep', text: `京橋二丁目（${int(D.kyobashi['2022'].n)}棟）` })]);
+  const r2 = h('tr', {}, [h('th', { class: 'n sep', text: '竣工年あり' }), h('th', { class: 'n', text: '再抽選（参考）' }), h('th', { class: 'n sep', text: '竣工年あり' }), h('th', { class: 'n', text: '再抽選（参考）' })]);
+  t.appendChild(h('thead', {}, [r1, r2]));
+  const tb = h('tbody');
+  Object.entries(D.agree).forEach(([k, a]) => {
+    const ref = D.ref.redraw_changed[k] || [null, null];
+    tb.appendChild(h('tr', {}, [h('td', { text: a.label }),
+      h('td', { class: 'n sep', text: `${int(a.changed_all)}棟（${nf1.format(a.changed_all / D.check.n * 100)}%）` }), h('td', { class: 'n', text: `${int(ref[0])}棟` }),
+      h('td', { class: 'n sep', text: `${int(a.changed_kyobashi)}棟` }), h('td', { class: 'n', text: `${int(ref[1])}棟` })]));
+  });
+  t.appendChild(tb);
+})();
+
+// ---- 京橋二丁目 ----
+(function () {
+  const K = D.kyobashi, R2 = D.ref.kyobashi_redraw_2022.items, R3 = D.ref.kyobashi_redraw_2030.items;
+  const t = document.getElementById('ky-table');
+  const r1 = h('tr', {}, [h('th', { rowspan: '2', text: '項目' }), h('th', { colspan: '3', class: 'n sep', text: '2022年' }), h('th', { colspan: '3', class: 'n sep', text: '2030年' })]);
+  const r2 = h('tr', {}, [].concat(...[0, 1].map(() => [h('th', { class: 'n sep', text: '従来' }), h('th', { class: 'n', text: '再抽選' }), h('th', { class: 'n', text: '竣工年あり' })])));
+  t.appendChild(h('thead', {}, [r1, r2]));
+  const tb = h('tbody');
+  TABLE_ITEMS.forEach(ik => {
+    const a = K['2022'].items[ik], c = K['2030'].items[ik];
+    tb.appendChild(h('tr', {}, [h('td', { text: D.items[ik].label, title: D.items[ik].desc }),
+      h('td', { class: 'n sep', text: int(a.old) }), h('td', { class: 'n', text: R2[ik] == null ? '—' : int(R2[ik]) }), h('td', { class: 'n', text: int(a.new) }),
+      h('td', { class: 'n sep', text: int(c.old) }), h('td', { class: 'n', text: R3[ik] == null ? '—' : int(R3[ik]) }), h('td', { class: 'n', text: int(c.new) })]));
+  });
+  t.appendChild(tb);
+  const t2 = document.getElementById('ky-period');
+  const its = [['led', '照明：LED'], ['noins1', '断熱：NoIns1'], ['cop3', '熱源効率：Level3以上'], ['central', '熱源：中央熱源']];
+  t2.appendChild(h('thead', {}, [h('tr', {}, [h('th', { text: '竣工期' }), h('th', { class: 'n', text: '棟数' })].concat(its.map(x => h('th', { class: 'n sep', text: x[1] }))))]));
+  const tb2 = h('tbody');
+  const RP = D.ref.kyobashi_redraw_2022.by_period;
+  PER.forEach(p => {
+    const c = K['2022'].by_period[p];
+    tb2.appendChild(h('tr', {}, [h('td', { text: PJ[p] }), h('td', { class: 'n', text: int(c.n) })].concat(its.map(([ik]) => {
+      const rv = RP[p] && RP[p][ik] != null ? int(RP[p][ik]) : '—';
+      return h('td', { class: 'n sep', text: `${int(c[ik].old)}／${rv}／${int(c[ik].new)}` });
+    }))));
+  });
+  t2.appendChild(tb2);
+})();
+})();
+</script>
+</body>
+</html>

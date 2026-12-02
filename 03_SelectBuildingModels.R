@@ -39,12 +39,26 @@ sampling_buildings <- function(dir, tar_year, tar_b, MODE){
   ncol_TFA_to <- which(names(TFA) == "TFA")
   ncol_regionB <- which(names(tar_b) == "RegionBuilding")
   ncol_plant <- which(colnames(tar_b) == "PlantYOLO")
-  
-  
+
+  # 竣工年にもとづく重み付け（05_ConstructionYear.R）に使うシナリオ年
+  t_num <- as.integer(sub("Year", "", tar_year))
+  use_cy <- exists("use_construction_year") && isTRUE(use_construction_year) && "ConstructionYear" %in% colnames(tar_b)
+
   TFA_out <- apply(tar_b, 1, function(zz){
     # print(zz[ncol_regionB])
     
     yy <- subset(TFA, n_b == zz[ncol_b] & n_cl == zz[ncol_b + 1])
+
+    # ホテルのCL1(小規模ホテル)はモデルが無いため、ホテルのCL2のモデルを使う。
+    # 出力のClusterは入力どおりCL1とし、熱源・空調は後段でEHP(MUL)に絞る。
+    hotel_cl1_fallback <- FALSE
+    if(nrow(yy) == 0 && zz[ncol_b] == "02_Hotel" && zz[ncol_b + 1] == "CL1"){
+      yy <- subset(TFA, n_b == "02_Hotel" & n_cl == "CL2")
+      if(nrow(yy) > 0){
+        yy$Cluster <- "CL1"
+        hotel_cl1_fallback <- TRUE
+      }
+    }
 
     # 候補が0件の場合、一旦「用途」のみで全件抽出しておく
     if(nrow(yy) == 0){
@@ -52,13 +66,29 @@ sampling_buildings <- function(dir, tar_year, tar_b, MODE){
     }
     
     # -------------------------------------------------------------
-    # --- 追加: plant_YOLOの値に応じた条件付きサンプリング母集団の形成 ---
+    # --- 追加: ABCH/BLR/CGS台数およびplant_YOLOの値に応じた条件付きサンプリング母集団の形成 ---
     # -------------------------------------------------------------
-    if("PlantYOLO" %in% names(zz)) {
-      yolo <- zz["PlantYOLO"]
+    # 台数列が無い・空欄(NA)の場合は0台として扱う
+    get_units <- function(col){
+      if(!col %in% names(zz)) return(0)
+      v <- suppressWarnings(as.numeric(zz[col]))
+      ifelse(is.na(v), 0, v)
+    }
+    abch_units <- get_units("ABCH_units")
+    blr_units  <- get_units("BLR_units")
+    cgs_units  <- get_units("CGS_units")
+
+    if("PlantYOLO" %in% names(zz) || abch_units >= 1 || blr_units >= 1 || cgs_units >= 1) {
+      yolo <- if("PlantYOLO" %in% names(zz)) zz["PlantYOLO"] else NA
       allowed_plants <- NULL
-      
-      if(!is.na(yolo) && yolo != "NA" && yolo != "") {
+      blr_cgs_rule <- FALSE
+
+      if(abch_units >= 1){
+        allowed_plants <- c("ABCH", "COM", "COM+TESICE")
+      } else if(blr_units >= 1 || cgs_units >= 1){
+        allowed_plants <- c("AB", "TB")
+        blr_cgs_rule <- TRUE
+      } else if(!is.na(yolo) && yolo != "NA" && yolo != "") {
         if(yolo == "CT"){
           allowed_plants <- c("ABCH", "TB", "AB", "COM", "COM+TESICE")
         } else if(yolo == "ACC"){
@@ -67,7 +97,7 @@ sampling_buildings <- function(dir, tar_year, tar_b, MODE){
           allowed_plants <- c("EHP", "GHP")
         }
       }
-      
+
       # TFAデータベース側の空調システム列名が "Plant" であると仮定して絞り込みます。
       # （※実際のデータベースで列名が異なる場合は "Plant" の部分を修正してください）
       if(!is.null(allowed_plants) && "Plant" %in% colnames(yy)) {
@@ -76,19 +106,57 @@ sampling_buildings <- function(dir, tar_year, tar_b, MODE){
         # 絞り込んだ結果、該当するモデルが存在する場合のみ母集団を上書きする
         if(nrow(yy_filtered) > 0){
           yy <- yy_filtered
+        } else if(blr_cgs_rule){
+          # BLR/CGS記載の建物で、同じ(用途, Cluster)にAB/TBのモデルが無い場合:
+          # ABとTBを1/2の確率で選び、同じ用途の他Cluster → 全用途 の順にそのPlantのモデルを探す。
+          # Building/Clusterは対象建物のものに書き換える(熱源・空調等の属性のみモデルから借りる)。
+          pick <- sample(c("AB", "TB"), 1)
+          yy_b <- subset(TFA, Plant == pick & n_b == zz[ncol_b])
+          if(nrow(yy_b) == 0){
+            yy_b <- subset(TFA, Plant == pick)
+          }
+          if(nrow(yy_b) > 0){
+            yy_b$Building <- usage_code2[match(zz[ncol_b], usage_code)]
+            yy_b$Cluster  <- zz[ncol_b + 1]
+            yy <- yy_b
+          }
+        }
+      }
+
+      # ホテルCL1の代替(CL2モデル)で、名簿・CT・ACCの指定がない建物はEHP(MUL)に絞る
+      if(hotel_cl1_fallback && (is.null(allowed_plants) || identical(allowed_plants, c("EHP", "GHP")))){
+        yy_ehp <- subset(yy, Plant == "EHP" & HVAC == "MUL")
+        if(nrow(yy_ehp) > 0){
+          yy <- yy_ehp
         }
       }
     }
     # -------------------------------------------------------------
-    
+
     # 絞り込み等を経てそれでも候補が0件の場合は、エラー回避のため最初の1件を採用
     if(nrow(yy) == 0){
       yy <- subset(TFA, n_b == zz[ncol_b])[1,]
     }
-    
+
+    # -------------------------------------------------------------
+    # --- 追加: 竣工年にもとづく重み付け（05_ConstructionYear.R） ---
+    # 候補行の TFA に「その建物の竣工年での選択確率 ÷ ストック平均の選択確率」を掛ける。
+    # 熱源・空調・省エネ手法・Insulation・Lighting・HSCOP が竣工年（と更新年）に応じて選ばれやすくなる。
+    # 重みがすべて0になった場合は元の TFA の比で選ぶ。
+    # -------------------------------------------------------------
+    w_tfa <- as.numeric(yy$TFA)
+    if(use_cy){
+      cy_b <- suppressWarnings(as.integer(zz["ConstructionYear"]))
+      ww <- cy_row_weights(CY_S, yy, zz[ncol_b], trimws(zz[ncol_b + 1]),
+                           suppressWarnings(as.numeric(zz[ncol_TFA_from])), cy_b, t_num)
+      if(sum(w_tfa * ww) > 0){
+        w_tfa <- w_tfa * ww
+      }
+    }
+
     if(MODE == "Single"){
       rr <- runif(1)
-      cumsum_TFA <- cumsum(yy$TFA)
+      cumsum_TFA <- cumsum(w_tfa)
       cumsum_TFA <- cumsum_TFA / cumsum_TFA[length(cumsum_TFA)]
       kk <- min(which(cumsum_TFA >= rr))
       if(length(kk) == 0){
@@ -101,9 +169,9 @@ sampling_buildings <- function(dir, tar_year, tar_b, MODE){
       
     }else{
       
-      prob <- as.numeric(yy$TFA) / sum(as.numeric(yy$TFA))
-      
-      n_size <- ifelse(nrow(yy) > 50, 50, nrow(yy))
+      prob <- w_tfa / sum(w_tfa)
+
+      n_size <- min(50, sum(prob > 0))
       kk <- sample(c(1:length(prob)), size = n_size, replace = F, prob = prob)
       
       if(length(kk) == 0){
@@ -206,7 +274,8 @@ make_scenario_for_all_candidates <- function(area, region, year, tar_b){
   
   tar_years <- c(year, 2030, 2050)
   dir <- "01_TFA_Proportion"
-  out_dir <- "02_SelectedBuildingModels"
+  out_dir <- if(exists("output_dir") && !is.null(output_dir)) output_dir else "02_SelectedBuildingModels"
+  if(!dir.exists(out_dir)) dir.create(out_dir, recursive = TRUE)
   
   
   for(year in tar_years){
@@ -259,6 +328,26 @@ make_scenario_for_all_candidates <- function(area, region, year, tar_b){
       TFA_out_enriched <- cbind(meta[idx, meta_cols, drop = FALSE], TFA_out)
       rownames(TFA_out_enriched) <- NULL
 
+      # 熱源機器台数（ABCH/BLR/CGS）：入力の *_units が1以上の場合のみ転写し、それ以外は NA
+      for(cc in c("ABCH", "BLR", "CGS")){
+        src <- sprintf("%s_units", cc)
+        v <- if(src %in% names(tar_b)) suppressWarnings(as.numeric(tar_b[[src]][idx])) else rep(NA_real_, length(idx))
+        v[is.na(v) | v < 1] <- NA
+        TFA_out_enriched[[cc]] <- v
+      }
+
+      # 竣工年（05_ConstructionYear.R で決めた値）と、このシナリオ年での実効年
+      if("ConstructionYear" %in% names(tar_b)){
+        cyv <- tar_b$ConstructionYear[idx]
+        TFA_out_enriched$ConstructionYear <- cyv
+        TFA_out_enriched$ConstructionPeriod <- tar_b$ConstructionPeriod[idx]
+        TFA_out_enriched$ConstructionYearSource <- tar_b$ConstructionYearSource[idx]
+        TFA_out_enriched$ConstructionYearMin <- tar_b$ConstructionYearMin[idx]  # 抽選に使った範囲（竣工年_下限・上限の解釈後）
+        TFA_out_enriched$ConstructionYearMax <- tar_b$ConstructionYearMax[idx]
+        TFA_out_enriched$RefurbEffectiveYear <- cy_eff_refurb(cyv, year)      # 熱源方式・空調・省エネ手法・断熱を決めた年
+        TFA_out_enriched$HSRenewalYear <- cy_eff_cycle(cyv, year, 15)         # HSCOP を決めた年（熱源の最終更新）
+      }
+
       # 指定カラムを先頭に配置
       front_cols <- c("RegionBuilding", "エリア", "大字名", "字丁目名", "建物名", "地域冷暖房計画区域", "is_target", "building_usage", "building_usage_detailed", "PlantYOLO")
       TFA_out_enriched <- TFA_out_enriched[, c(front_cols, setdiff(names(TFA_out_enriched), front_cols))]
@@ -307,7 +396,18 @@ MODE <- 2
 # 対象エリア・地方名・基準年・カラム名等の設定は area_config.R で行う
 source("area_config.R")
 
-ff <- sprintf("00_BuildingList/%s.csv", area)
+# 竣工年にもとづく設備サンプリング（設定は area_config.R、処理は 05_ConstructionYear.R）
+source("05_ConstructionYear.R")
+if(exists("random_seed") && !is.null(random_seed)){
+  set.seed(random_seed)
+}
+if(exists("use_construction_year") && isTRUE(use_construction_year)){
+  CY_S <- cy_load_settings()
+}
+
+# 建物リストのパス（area_config.R の building_list_file があればそちらを使う）
+ff <- if(exists("building_list_file") && !is.null(building_list_file)) building_list_file else sprintf("00_BuildingList/%s.csv", area)
+print(paste("建物リスト:", ff))
 # Use fread for better BOM handling
 Buildings <- as.data.frame(fread(ff, encoding = "UTF-8", check.names = FALSE))
 rownames(Buildings) <- Buildings[[1]]
@@ -462,6 +562,17 @@ if(MODE == 1){
   tar_b[["地域冷暖房計画区域"]]       <- Buildings[["地域冷暖房計画区域"]]
   tar_b[["is_target"]]         <- Buildings[[colname_is_target]]
   tar_b[["エリア"]]              <- Buildings[["エリア"]]
+
+  # 熱源機器台数（allowed_plants の判定に使用）
+  for(cc in c("ABCH_units", "BLR_units", "CGS_units")){
+    tar_b[[cc]] <- if(cc %in% colnames(Buildings)) Buildings[[cc]] else NA
+  }
+
+  # 竣工年の決定（建物リストの 竣工年_下限・竣工年_上限 の範囲の中で、竣工年別ストックの構成に比例して抽選。
+  # 両方空欄・列なしは「情報なし」としてストック全体から。05_ConstructionYear.R）
+  if(exists("use_construction_year") && isTRUE(use_construction_year)){
+    tar_b <- assign_construction_year(CY_S, tar_b, Buildings, year)
+  }
 }
 
 make_scenario_for_all_candidates(area, region, year, tar_b)

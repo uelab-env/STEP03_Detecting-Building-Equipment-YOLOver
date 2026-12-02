@@ -1,4 +1,5 @@
 00_BuildingList/*
-02_SelectBuildingModels/*
+02_SelectedBuildingModels/*
 past_results/*
 results_anarysis/*
+__pycache__/
