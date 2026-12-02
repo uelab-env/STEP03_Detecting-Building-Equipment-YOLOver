@@ -32,3 +32,32 @@
    - MD・README・tools のコード：0 件。メールアドレスもなし。
 4. push は HTTPS で行う（`gh auth git-credential` を使う）。この環境の sandbox では `~/.ssh` を読めないため。`origin` の URL は利用者が示した新名 `STEP03_…` に直す。
 5. PR は `dev_v2` → `main`（既定ブランチ。PR #4 と同じ向き）。
+
+### やったこと（コマンド）
+- `git fetch`（HTTPS、`gh auth git-credential`）で最新を取得。`origin/main` は bb383c4（PR #4 のマージ後、README の更新 1 件）。
+- 未 push の 2 コミットを作り直した。一時インデックスで木を作り、`git commit-tree` で作成した（作業ツリーは触らない）。
+  - 974784e → 1d53d60（TokyoChuo.csv の更新を外す。メッセージに外した理由を追記）
+  - 579cc0c → 51cf976（中身は TokyoChuo.csv 以外同じ）
+  - 元の 2 コミットは手元のブランチ `backup/dev_v2_before_push_20261202`（579cc0c）に残した。push はしていない。
+  - 手元の `00_BuildingList/TokyoChuo.csv` は作り直しの前後でハッシュが同じ（b98e117…）。作り直し後は「変更あり（未コミット）」になっている。
+- 967f4c9：tools/09_*（7 ファイル）、MD の記録、MD/README.md、.gitignore の修正をコミット。
+- `git remote set-url origin git@github.com:uelab-env/STEP03_Detecting-Building-Equipment-YOLOver.git`（新名に変更）。
+- `git push origin dev_v2`（HTTPS）：`5f6b930..967f4c9`。
+- `gh pr create --base main --head dev_v2`：https://github.com/uelab-env/STEP03_Detecting-Building-Equipment-YOLOver/pull/5
+
+### 作成・変更したファイル
+- `.gitignore`（`02_SelectedBuildingModels/*` に修正）
+- `MD/README.md`（新規）
+- `MD/2026-12-02_GitHubへのpushとPR作成_jnishimura-uelab.md`（この記録）
+
+### 確かめたこと
+- push した差分（`origin/dev_v2` の作業前 5f6b930 → 967f4c9）に `00_BuildingList/` と `02_SelectedBuildingModels/` のファイルは含まれない。
+- push したファイルに、トークン・API キー・パスワードなどの文字列はない（grep で確認）。
+- `git merge-tree` で `main` と衝突しないことを確かめた。
+- コード（R・Python）は実行していない。
+
+### 未解決の点・次にやること
+- `00_BuildingList/TokyoChuo.csv` は、最初のコミット（ec7f21d、2f218f7 など）から公開リポジトリの履歴と `main` に入っている（建物ポイントデータの標準 65 列を含む）。今回の push で新しい版は足していないが、既にある版は公開されたまま。リポジトリを private にするか、履歴から消すかは、利用者・研究室で判断が要る。
+- `tools/09_compare_summary.py`・`tools/09_weight_example.py` は入力ファイルを手元の絶対パスで指定している。他の PC で動かすときは書き換えが要る。
+- `MD/2026-11-20_従来手法との比較HTML.md` の 94 行目（利用者の指示の原文）に、手元のファイルのパスが入っている（他の記録なので書き換えていない）。
+- 手元の TokyoChuo.csv は「変更あり」のまま。今後 `git add -A` などで誤ってコミットしないよう注意。
