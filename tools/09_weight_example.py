@@ -53,9 +53,9 @@ ymax = int(fl.index.max())
 
 
 def eff_light(cy):
-    """最後に照明を更新した年（竣工年＋周期×n）。確率表の最後の年で止める。"""
+    """最後に照明を更新した年（竣工年＋周期×n）。確率表の範囲（最初〜最後の年）に収める（05_ConstructionYear.R と同じ）。"""
     cy = np.asarray(cy)
-    return np.minimum(cy + cyc * np.floor((T - cy) / cyc).astype(int), ymax)
+    return np.clip(cy + cyc * np.floor((T - cy) / cyc).astype(int), int(fl.index.min()), ymax)
 
 
 # ---- 分母：東京の事務所ストック（推計年2022）の竣工年構成で平均した確率 ----

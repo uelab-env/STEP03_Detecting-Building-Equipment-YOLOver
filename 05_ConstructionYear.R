@@ -48,6 +48,11 @@ cy_load_settings <- function() {
   S$popden <- population_density
 
   # 竣工年別ストック（対象の都道府県だけ）
+  if (!dir.exists(stock_construction_dir)) {
+    stop(sprintf(paste0("竣工年別ストックのフォルダが見つかりません: %s\n",
+                        "area_config.R の stock_construction_dir をこの PC の場所に直すか、",
+                        "use_construction_year <- FALSE にしてください"), stock_construction_dir))
+  }
   S$stock <- list()
   for (su in unique(S$usage_map$stock_usage)) {
     d <- fread(file.path(stock_construction_dir, sprintf("stock_by_pref_construction_%s.csv", su)), data.table = FALSE)
@@ -82,20 +87,24 @@ cy_cohort <- function(S, stock_usage, t) {
 
 # ---------------- 1. 竣工年を決める ----------------
 # 竣工年の下限・上限（建物リストの値）を、抽選に使う範囲 [lo, hi] に直す。
-# 戻り値 data.frame(lo, hi, kind, invalid)
-#   kind    … "確定"（下限＝上限）、"範囲"（どちらかあり）、"情報なし"（両方空欄・不正）
-#   invalid … 下限 > 上限、または 下限 > 基準年。情報なしとして扱う（エージェントの判断、記録は 2026-12-02）
+# 戻り値 data.frame(lo, hi, kind, invalid, unparsed)
+#   kind     … "確定"（下限＝上限）、"範囲"（どちらかあり）、"情報なし"（両方空欄・不正）
+#   invalid  … 下限 > 上限、または 下限 > 基準年。情報なしとして扱う（エージェントの判断、記録は 2026-12-02）
+#   unparsed … 空欄でないのに数値に直せない値（"S55"、"1980年" など）。その値は空欄として扱い、件数を警告で出す
 # 上限が基準年より後なら基準年に切り詰める。下限が空欄で上限がストックより古い（< 1951）ときは竣工年＝上限。
 cy_parse_range <- function(lo_raw, hi_raw, base_year, stock_min = CY_STOCK_MIN) {
   num <- function(x) as.integer(floor(suppressWarnings(as.numeric(as.character(x)))))
+  blank <- function(x) { s <- trimws(as.character(x)); is.na(s) | s == "" | toupper(s) == "NA" }
   lo <- num(lo_raw); hi <- num(hi_raw)
+  unparsed <- (!blank(lo_raw) & is.na(lo)) | (!blank(hi_raw) & is.na(hi))
   invalid <- (!is.na(lo) & !is.na(hi) & lo > hi) | (!is.na(lo) & lo > base_year)
   lo[invalid] <- NA; hi[invalid] <- NA
   hi <- ifelse(!is.na(hi) & hi > base_year, as.integer(base_year), hi)
   kind <- ifelse(is.na(lo) & is.na(hi), "情報なし", ifelse(!is.na(lo) & !is.na(hi) & lo == hi, "確定", "範囲"))
   hi_e <- ifelse(is.na(hi), as.integer(base_year), hi)
   lo_e <- ifelse(!is.na(lo), lo, ifelse(!is.na(hi) & hi < stock_min, hi, as.integer(stock_min)))
-  data.frame(lo = as.integer(lo_e), hi = as.integer(hi_e), kind = kind, invalid = invalid, stringsAsFactors = FALSE)
+  data.frame(lo = as.integer(lo_e), hi = as.integer(hi_e), kind = kind, invalid = invalid, unparsed = unparsed,
+             stringsAsFactors = FALSE)
 }
 
 # 範囲 [lo, hi] の中から n 個の竣工年を、竣工年別ストック coh（ConstructionYear, TotalStock）の床面積に比例して
@@ -123,6 +132,10 @@ assign_construction_year <- function(S, tar_b, Buildings, base_year) {
   if (any(rg$invalid)) {
     print(sprintf("[竣工年] 警告：下限 > 上限、または 下限 > 基準年(%d) の %d 棟を「情報なし」として扱います",
                   base_year, sum(rg$invalid)))
+  }
+  if (any(rg$unparsed)) {
+    print(sprintf("[竣工年] 警告：%s・%s に数値に直せない値（和暦や「年」付きなど）がある %d 棟は、その値を空欄として扱います",
+                  col_lo, col_hi, sum(rg$unparsed)))
   }
 
   # 用途ごとに、同じ範囲の建物をまとめて抽選する。順番は「下限の新しい順 → 上限の新しい順」
@@ -265,7 +278,7 @@ cy_row_weights <- function(S, yy, building_code, cluster, tfa, cy, t) {
   per <- cy_period(cy_eff_refurb(cy, t))
 
   # Insulation（実効年＝竣工年、竣工25年後なら竣工年+25）
-  ikey <- paste("ins", tb, cluster, t, sep = "_")
+  ikey <- paste("ins", b, tb, cluster, t, sep = "_")   # 分母は用途 b のストック構成で決まるので b も入れる
   if (is.null(S$cache[[ikey]])) {
     fi <- S$fit_ins[S$fit_ins$Building == tb & S$fit_ins$Segment == cluster, ]
     if (nrow(fi) > 0) {

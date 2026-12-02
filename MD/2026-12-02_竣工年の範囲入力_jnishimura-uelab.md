@@ -200,3 +200,35 @@
   - 新しい結果では、情報なし 468 棟の竣工年が変わる。乱数の流れが変わるので、ほかの建物の割り当ても変わる。
 - 「判定できなかった」は「どの年の外周線にも入らない」で判定している。外周線の収録範囲が年で違う町丁目（竣工年解析の README の注意点）の影響は確かめていない。
 - `area_config.R` の絶対パス（竣工年別ストック）と `use_construction_year` の既定値は今回は変えていない。
+
+## 2026-12-02 Claude（jnishimura-uelab）：セルフレビューと修正
+PR #6（https://github.com/uelab-env/STEP03_Detecting-Building-Equipment-YOLOver/pull/6、`feature/cy-range-input` → `main`）を作った。
+- このブランチは `dev_v2`（PR #5）の上に作ったので、#5 のコミットも含む。
+- `/code-review high 6` で PR 全体（#5 の分を含む）をレビューし、10 件の指摘を受けた。
+
+### 直したもの（今回の変更が原因、または今回の変更に直接関係するもの）
+- ⑥ 竣工年の列に数値に直せない値（"S55"、"1980年" など）があると、警告なしで情報なしになっていた。
+  - `cy_parse_range` に `unparsed` を足した。その値は空欄として扱い、`assign_construction_year` で件数を警告として出す。
+  - テストを 2 件足した。中央区の実データには該当なし（警告は出ない）。
+- ② 竣工年別ストックのフォルダがない PC では、`fread` の分かりにくいエラーで止まっていた。
+  - `cy_load_settings` で、フォルダがなければ `stock_construction_dir` の直し方を書いたメッセージで止めるようにした。テストを 1 件足した。
+  - 絶対パスそのものは変えていない（データがリポジトリの外にあるため）。
+- ⑤ 断熱の分母のキャッシュのキーに用途 `b` がなかった。table_building が同じで stock_usage が違う用途（Logistics と Office など）で使い回すおそれがあった。
+  - キーに `b` を足した（`05_ConstructionYear.R` の `cy_row_weights`）。今の表では重なりがなく、本番の再実行で出力 9 ファイルが全行一致した。
+- ④ `tools/09_compare_summary.py` は出所の旧い表記（"2010…" で始まる）で 2010 年以降を分けていた。新しい表記では全件が stock になる。
+  - `ConstructionYearMin` の列があれば「下限 ≥ 2010」で分けるようにした（なければ旧来の表記で分ける）。
+- ⑧ `tools/09_weight_example.py` の照明の実効年に下限がなく、1951 年より前の竣工年で KeyError になる。
+  - `np.clip` で確率表の範囲に収めた（`05_ConstructionYear.R` と同じ）。
+- 確かめたこと：
+  - R のテスト 24 件、Python のテスト 6 件がすべて OK。
+  - `tools/09_compare_summary.py`・`tools/09_weight_example.py` を旧来の出力で実行し直し、記録済みの JSON が変わらないことを確かめた。
+
+### 直していないもの（PR #5 の内容、元からあった設計。利用者に報告）
+- ① BLR・CGS の台数がある建物で、同じ用途・規模に AB・TB のモデルがないと、ほかの用途のモデルを借りる。
+  - そのとき書き換えるのは Building・Cluster だけで、`NoBuilding`・`Zoning`・断熱などは借りた先のまま。
+  - `sampling_DHW` は `NoBuilding` で給湯のモデルを引くので、借りた先の用途のモデルを指しうる（`03_SelectBuildingModels.R` の 110〜125 行、219〜236 行）。
+  - 2026-11-14 より前からあった利用者の変更（1d53d60）で、直し方は設計の判断が要る。
+- ③ ABCH の台数がある建物で ABCH・COM 系のモデルがないと、何も言わずに絞り込み前の候補（EHP など）に戻る。BLR・CGS のような代わりの探し方がない。
+- ⑦ `06_ExtractSubArea.R` は、1 棟に複数行ある出力（MODE が Multiple）を想定していない。今は Single に固定。
+- ⑨ `MD/2026-11-14_…`・`MD/2026-11-20_…` の名前に担当者名がない。⑩ それらの記録に、ホームのフォルダ名を含む絶対パスがある。
+  - どちらも別の記録なので、書き換えていない。

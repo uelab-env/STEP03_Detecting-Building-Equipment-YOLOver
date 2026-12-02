@@ -160,7 +160,11 @@ except Exception as e:                                 # 値は出さず、例�
     summary['check']['cy_source'] = {'error': type(e).__name__}
 
 # ================= 竣工年の割当 =================
-src = np.where(n22['ConstructionYearSource'].str.startswith('2010'), 'flag2010', 'stock')
+# 2026-12-02 以降の出力は ConstructionYearMin（抽選の範囲の下限）で 2010 以降の判定を見分ける。それより前の出力は出所の表記で
+if "ConstructionYearMin" in n22.columns:
+    src = np.where(pd.to_numeric(n22["ConstructionYearMin"], errors="coerce").ge(2010), "flag2010", "stock")
+else:
+    src = np.where(n22["ConstructionYearSource"].str.startswith("2010"), "flag2010", "stock")
 cy = {'source_counts': {k: int(v) for k, v in pd.Series(src).value_counts().items()}}
 hist = pd.crosstab(n22['ConstructionYear'], src)
 cy['hist'] = {'years': [int(v) for v in hist.index],

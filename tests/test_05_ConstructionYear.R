@@ -50,6 +50,10 @@ check("範囲：種類", identical(r$kind, c("情報なし", "確定", "範囲",
                                     "情報なし", "範囲", "範囲", "情報なし")))
 check("範囲：逆転・基準年より後の下限は不正", identical(r$invalid, c(FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE,
                                                      TRUE, FALSE, FALSE, FALSE)))
+check("範囲：空欄でないのに数値に直せない値を数える", identical(r$unparsed, c(FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE,
+                                                          FALSE, FALSE, FALSE, FALSE)))
+check("範囲：S55・1980年 も数えて情報なし",
+      identical(cy_parse_range(c("S55", "1980年", " ", "NA"), c(NA, NA, NA, NA), BASE)$unparsed, c(TRUE, TRUE, FALSE, FALSE)))
 
 # ---------------- 2. 範囲の中での抽選 ----------------
 coh <- cy_cohort(S, "Office", BASE)
@@ -135,6 +139,11 @@ if (file.exists("area_config.R")) {
                      TFA = 100, stringsAsFactors = FALSE)
     w <- cy_row_weights(SR, yy, "01_Office", "CL3", 5000, 1900L, 2022L)
     check("1900年竣工：重みが有限で正", all(is.finite(w)) && sum(w) > 0)
+    keep <- stock_construction_dir
+    stock_construction_dir <- file.path(tempdir(), "no_such_dir")
+    msg <- tryCatch({ cy_load_settings(); "" }, error = function(e) conditionMessage(e))
+    stock_construction_dir <- keep
+    check("ストックのフォルダがない：分かるメッセージで止まる", grepl("stock_construction_dir", msg))
   } else {
     cat("SKIP 実効年の下限（竣工年別ストックが見つからない）\n")
   }
