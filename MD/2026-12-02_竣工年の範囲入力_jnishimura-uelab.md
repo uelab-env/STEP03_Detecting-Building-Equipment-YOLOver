@@ -232,3 +232,17 @@ PR #6（https://github.com/uelab-env/STEP03_Detecting-Building-Equipment-YOLOver
 - ⑦ `06_ExtractSubArea.R` は、1 棟に複数行ある出力（MODE が Multiple）を想定していない。今は Single に固定。
 - ⑨ `MD/2026-11-14_…`・`MD/2026-11-20_…` の名前に担当者名がない。⑩ それらの記録に、ホームのフォルダ名を含む絶対パスがある。
   - どちらも別の記録なので、書き換えていない。
+
+### マージ（2026-12-02 22:56 頃）
+- PR #6 にセルフレビューの結果をコメントした（直したもの・直していないもの）。`gh pr merge 6 --merge` で `main` にマージした（マージコミット 85f5a7f）。
+- `main` はブランチ保護なし。マージ前の状態は CLEAN・MERGEABLE で、CI はない。
+- PR #5（`dev_v2` → `main`）は、コミットがすべて `main` に入ったため、GitHub 上で自動的にマージ済みになった。
+- 手元は `feature/cy-range-input` のまま。`00_BuildingList/TokyoChuo.csv` の「変更あり」は残している（公開リポジトリに載せない）。
+- この追記はマージの後に書いたので、マージの時点ではコミットしていなかった（次の節）。
+
+### 記録のマージ（2026-12-03 Claude（jnishimura-uelab））
+- 利用者の指示（2026-12-03）：「マージして欲しい」。PR #6 はマージ済みなので、残っていたこの記録の追記をマージする。
+- `origin/main`（85f5a7f）からブランチ `docs/cy-range-merge-record` を作り、この記録だけをコミットして PR を作り、`main` にマージした。
+- `00_BuildingList/TokyoChuo.csv` の「変更あり」は、今回もコミットしていない（公開リポジトリに載せない、2026-12-02 の利用者の選択）。
+- 85f5a7f のマージで、`main` 側にあった `README.md` の変更（Anaconda のインストール手順のリンク、仮想環境の名前の注意、STEP01・STEP02 のリンクの書き方）が入った。自動で統合され、竣工年の節とはぶつかっていない。
+- PR #3（`junnism-trex:patch-1`、2026-08-04 から開いたまま）は別の人の PR なので、触っていない。
